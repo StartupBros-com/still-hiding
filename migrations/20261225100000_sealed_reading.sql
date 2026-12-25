@@ -31,6 +31,7 @@ create table public.reads (
   label       text not null check (length(label) between 1 and 60),
   reader_hash text not null,
   hits        int[],          -- sample flyer only: which planted mistakes this reader caught
+  seconds     int check (seconds between 0 and 86400),   -- how long it took, so the result can say who skimmed
   sealed_at   timestamptz not null default now(),
   unique (page_id, reader_hash)
 );
@@ -70,10 +71,11 @@ alter table public.verdicts enable row level security;
 -- A definer function, because a policy on reads cannot query reads.
 create function private.pages_open_to_me() returns setof uuid
 language sql stable security definer set search_path = '' as $$
-  select page_id from public.reads where reader_hash = private.header_hash('x-reader-key')
+  select r.page_id from public.reads r join public.pages p on p.id = r.page_id
+  where r.reader_hash = private.header_hash('x-reader-key') and (p.is_demo or p.expires_at > now())
   union
   select p.id from public.pages p
-  where p.owner_hash = private.header_hash('x-owner-key') and not p.is_demo
+  where p.owner_hash = private.header_hash('x-owner-key') and not p.is_demo and p.expires_at > now()
     and (select count(*) from public.reads r where r.page_id = p.id) >= 2
 $$;
 
@@ -92,8 +94,41 @@ grant usage on schema private to anon;
 grant execute on function private.header_hash(text), private.pages_open_to_me() to anon;
 -- Column grants: the hashes are never served.
 grant select (id, title, body, is_demo, created_at, expires_at) on public.pages to anon;
-grant select (id, page_id, label, sealed_at) on public.reads to anon;
+grant select (id, page_id, label, seconds, sealed_at) on public.reads to anon;
 grant select on public.marks, public.verdicts, public.answers to anon;
+
+-- Who did what in the last hour, so limits can be per visitor. Only a hash of the network address, deleted after an hour.
+create table private.recent (
+  client text not null,
+  action text not null,
+  at     timestamptz not null default now()
+);
+create index recent_action_idx on private.recent (action, client, at);
+alter table private.recent enable row level security;   -- no grants and no policies: only the functions below use it
+
+create function private.client() returns text
+language plpgsql stable set search_path = '' as $$
+declare v_ip inet;
+begin
+  -- Set by the CDN in front of the database, "address:port".
+  v_ip := regexp_replace(nullif(current_setting('request.headers', true), '')::json ->> 'cloudfront-viewer-address', ':[0-9]+$', '')::inet;
+  if v_ip is null then return 'unknown'; end if;
+  if family(v_ip) = 6 then v_ip := network(set_masklen(v_ip, 64)); end if;
+  return encode(sha256(convert_to(host(v_ip) || current_date, 'UTF8')), 'hex');
+exception when invalid_text_representation then return 'unknown';
+end $$;
+
+-- True while this visitor is under `mine` and everyone together is under `everyone`, counting this call.
+create function private.allowed(p_action text, mine int, everyone int) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare v_client text := private.client();
+begin
+  delete from private.recent where at < now() - interval '1 hour';
+  insert into private.recent (client, action) values (v_client, p_action);
+  return (v_client = 'unknown' or (select count(*) from private.recent where action = p_action and client = v_client) <= mine)
+     and (select count(*) from private.recent where action = p_action) <= everyone;
+end $$;
+revoke execute on function private.client(), private.allowed(text, int, int) from public;
 
 create function public.create_page(p_title text, p_body text) returns uuid
 language plpgsql security definer set search_path = '' as $$
@@ -106,43 +141,62 @@ begin
     raise exception 'missing_key' using errcode = '22023';
   end if;
   delete from public.pages where expires_at < now() and not is_demo;
-  if (select count(*) from public.pages where created_at > now() - interval '1 day') >= 300 then
-    raise exception 'daily_limit' using errcode = '53400';
+  -- A refused call rolls back, so it does not use up anyone's allowance.
+  if not private.allowed('page', 40, 1000) then
+    raise exception 'too_many_pages';
   end if;
   insert into public.pages (title, body, page_hash, owner_hash)
-  values (btrim(p_title), btrim(p_body), v_page, v_owner) returning id into v_id;
+  values (btrim(p_title), btrim(p_body, E' \t\r\n'), v_page, v_owner) returning id into v_id;
   return v_id;
 end $$;
 
 -- Handing in is one step: the marks and the seal are written together or not at all.
-create function public.seal_marks(p_page uuid, p_label text, p_words int[]) returns bigint
+-- A second hand-in returns the first, so a reader whose reply got lost can simply try again.
+create function public.seal_marks(p_page uuid, p_label text, p_words int[], p_seconds int) returns bigint
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_reader text := private.header_hash('x-reader-key');
-  v_words  int[] := array(select distinct w from unnest(p_words) w where w is not null);
-  v_demo   boolean;
-  v_read   bigint;
+  v_reader  text := private.header_hash('x-reader-key');
+  v_words   int[] := array(select distinct w from unnest(p_words) w where w is not null);
+  v_demo    boolean;
+  v_counted boolean := false;
+  v_read    bigint;
 begin
   if v_reader is null then raise exception 'missing_key' using errcode = '22023'; end if;
   if cardinality(v_words) > 300 then raise exception 'too_many_marks' using errcode = '22023'; end if;
+  delete from public.pages where expires_at < now() and not is_demo;
   select is_demo into v_demo from public.pages
-   where id = p_page and page_hash = private.header_hash('x-page-key') and (is_demo or expires_at > now());
+   where id = p_page and page_hash = private.header_hash('x-page-key');
   if not found then raise exception 'no_such_page' using errcode = 'P0002'; end if;
   if not v_demo then
     perform 1 from public.pages where id = p_page for update;   -- one hand-in at a time, so two readers means two
-    if (select count(*) from public.reads where page_id = p_page) >= 2 then
-      raise exception 'page_full' using errcode = '53400';
-    end if;
   end if;
-  insert into public.reads (page_id, label, reader_hash, hits)
+
+  select id into v_read from public.reads where page_id = p_page and reader_hash = v_reader;
+  if found then return v_read; end if;   -- already in: the first marks stand
+
+  if v_demo then
+    -- Past the limit a visitor still sees their result, but it no longer counts in the sample's running score.
+    v_counted := cardinality(v_words) between 1 and 40 and private.allowed('sample', 60, 5000);
+  elsif (select count(*) from public.reads where page_id = p_page) >= 2 then
+    raise exception 'page_full';
+  end if;
+
+  insert into public.reads (page_id, label, reader_hash, hits, seconds)
   values (p_page, case when v_demo then 'Visitor' else btrim(p_label) end, v_reader,
-          case when v_demo and cardinality(v_words) between 1 and 40 then
-            array(select n from public.answers a where a.page_id = p_page and a.words && v_words order by n) end)
+          case when v_counted then
+            array(select n from public.answers a where a.page_id = p_page and a.words && v_words order by n) end,
+          least(greatest(p_seconds, 0), 86400))
+  on conflict (page_id, reader_hash) do nothing
   returning id into v_read;
+  if v_read is null then   -- the same visitor's other tap got there first
+    return (select id from public.reads where page_id = p_page and reader_hash = v_reader);
+  end if;
   insert into public.marks (read_id, word) select v_read, unnest(v_words);
-  if v_demo then   -- keep the newest 5,000 visitors
+  if v_demo then   -- keep the newest 5,000 that count, and the newest 1,000 that do not
     delete from public.reads where id in (
-      select id from public.reads where page_id = p_page and label = 'Visitor' order by id desc offset 5000);
+      select id from public.reads where page_id = p_page and label = 'Visitor' and hits is not null order by id desc offset 5000);
+    delete from public.reads where id in (
+      select id from public.reads where page_id = p_page and label = 'Visitor' and hits is null order by id desc offset 1000);
   end if;
   return v_read;
 end $$;
@@ -172,29 +226,28 @@ language sql stable security definer set search_path = '' as $$
   where p.id = p_page and p.page_hash = private.header_hash('x-page-key')
 $$;
 
--- The sample flyer pairs each visitor with the one before them, or with the recorded reader if there is nobody yet.
--- Reads that caught fewer than two planted mistakes are skipped: they are taps, not proofreading.
+-- Two people who both skim agree on the easy mistakes, and that looks like proof. So the sample does not pair visitors with
+-- each other: everyone is paired with the same recorded, careful reader.
 create function public.sample_partner(p_page uuid) returns table (label text, words int[], sealed_at timestamptz)
 language sql stable security definer set search_path = '' as $$
   select r.label, array(select m.word from public.marks m where m.read_id = r.id order by 1), r.sealed_at
-  from public.reads r
-  join public.reads me on me.page_id = r.page_id and me.reader_hash = private.header_hash('x-reader-key') and r.id < me.id
-  join public.pages p on p.id = r.page_id and p.is_demo
-  where r.page_id = p_page and cardinality(r.hits) >= 2
-  order by r.label = 'Visitor' desc, r.id desc limit 1
+  from public.reads r join public.pages p on p.id = r.page_id and p.is_demo
+  where r.page_id = p_page and r.label <> 'Visitor' and p_page in (select private.pages_open_to_me())
+  order by r.id limit 1
 $$;
 
--- How the estimate has done on the sample so far: each visitor paired with the one before.
+-- How the estimate has done on the sample so far: each visitor paired with the recorded reader.
 create function public.sample_pairs(p_page uuid) returns table (found int, shared int, hidden int)
 language sql stable security definer set search_path = '' as $$
-  with e as (
-    select id, hits, lag(hits) over (order by id) as prev from public.reads
-    where page_id = p_page and label = 'Visitor' and cardinality(hits) >= 2
-      and p_page in (select private.pages_open_to_me())
+  with other as (
+    select hits from public.reads where page_id = p_page and label <> 'Visitor' order by id limit 1
   ), c as (
-    select id, cardinality(hits) + cardinality(prev) as both_lists,
-           (select count(distinct x)::int from unnest(hits || prev) x) as found
-    from e where prev is not null order by id desc limit 500
+    select r.id, cardinality(r.hits) + cardinality(o.hits) as both_lists,
+           (select count(distinct x)::int from unnest(r.hits || o.hits) x) as found
+    from public.reads r cross join other o
+    where r.page_id = p_page and r.label = 'Visitor' and cardinality(r.hits) >= 2
+      and p_page in (select private.pages_open_to_me())
+    order by r.id desc limit 500
   )
   select c.found, c.both_lists - c.found,
          (select count(*)::int from public.answers a where a.page_id = p_page) - c.found
@@ -211,9 +264,9 @@ language sql stable security definer set search_path = '' as $$
   from public.answers a cross join e where a.page_id = p_page group by a.n
 $$;
 
-revoke execute on function public.create_page(text, text), public.seal_marks(uuid, text, int[]),
+revoke execute on function public.create_page(text, text), public.seal_marks(uuid, text, int[], int),
   public.judge_mark(uuid, int, boolean), public.delete_page(uuid), public.sealed_count(uuid),
   public.sample_partner(uuid), public.sample_pairs(uuid), public.sample_tally(uuid) from public;
-grant execute on function public.create_page(text, text), public.seal_marks(uuid, text, int[]),
+grant execute on function public.create_page(text, text), public.seal_marks(uuid, text, int[], int),
   public.judge_mark(uuid, int, boolean), public.delete_page(uuid), public.sealed_count(uuid),
   public.sample_partner(uuid), public.sample_pairs(uuid), public.sample_tally(uuid) to anon;

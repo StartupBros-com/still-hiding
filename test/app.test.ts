@@ -59,3 +59,15 @@ describe('reading time', () => {
     expect(briskSeconds(words)).toBe(33)
   })
 })
+
+describe('what the page says about the six AI readers', () => {
+  it('matches their recorded marks', async () => {
+    const { readers } = (await import('../study/ai-readers.json')).default
+    const facts = new Set([0, 6, 7]) // the date, the raffle, the ticket price
+    const caught = Object.values(readers).map(marks => recorded.answers.filter(a => a.words.some(w => marks.includes(w))).map(a => a.n))
+    expect(caught).toHaveLength(6)
+    expect(caught.filter(c => c.filter(n => !facts.has(n)).length === 10)).toHaveLength(5)
+    expect(caught.filter(c => c.filter(n => facts.has(n)).length === 3)).toHaveLength(0)
+    expect(readers['zai.glm-5']).toEqual(recorded.partner.words)
+  })
+})

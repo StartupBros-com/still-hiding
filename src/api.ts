@@ -19,12 +19,13 @@ export function backend(keys: Keys) {
 export class Failure extends Error {}
 
 /** Unwrap a reply, or fail with the short name the database gave the problem. */
-export async function ask<T>(reply: PromiseLike<{ data: unknown; error: { message: string } | null }>, wait = 9000): Promise<T> {
+export async function ask<T>(reply: PromiseLike<{ data: unknown; error: { message: string } | null; status?: number }>, wait = 9000): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Failure('offline')), wait) })
   try {
-    const { data, error } = await Promise.race([reply, late])
-    if (error) throw new Failure(/^[a-z_]+$/.test(error.message) ? error.message : 'offline')
+    const { data, error, status } = await Promise.race([reply, late])
+    // Ours are named, like page_full. Anything else is the database being away (no answer, 5xx) or a request it refused.
+    if (error) throw new Failure(/^[a-z_]+$/.test(error.message) ? error.message : status && status >= 400 && status < 500 ? 'refused' : 'offline')
     return data as T
   } finally { clearTimeout(timer) }
 }
@@ -36,6 +37,13 @@ const store = {
 const kept = new Map<string, string>()
 export function keep(name: string, value: string) { kept.set(name, value); store.set(name, value) }
 export function recall(name: string) { return kept.get(name) ?? store.get(name) ?? undefined }
+/** Marks not handed in yet, kept so a reload or a stray tap does not lose them. */
+export const draft = {
+  load(page: string): ReadonlySet<number> {
+    try { return new Set((JSON.parse(recall(`draft:${page}`) ?? '[]') as unknown[]).filter((n): n is number => Number.isInteger(n))) } catch { return new Set() }
+  },
+  save(page: string, marks: ReadonlySet<number>) { keep(`draft:${page}`, JSON.stringify([...marks])) },
+}
 export function readerKey(page: string) {
   const name = `reader:${page}`, old = recall(name)
   if (old) return old

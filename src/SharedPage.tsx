@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ask, backend, Failure, keep, readerKey, recall } from './api'
+import { ask, backend, draft, Failure, keep, readerKey, recall } from './api'
 import { briskSeconds, layout, spots, type Spot } from './text'
 import { Sheet } from './Sheet'
 import { Verdict } from './Verdict'
@@ -16,7 +16,7 @@ type State =
 
 export function SharedPage({ id }: { id: string }) {
   const [state, setState] = useState<State>({ at: 'loading' })
-  const [marks, setMarks] = useState<ReadonlySet<number>>(new Set())
+  const [marks, setMarks] = useState<ReadonlySet<number>>(() => draft.load(id))
   const [name, setName] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const opened = useRef(0), [rushing, setRushing] = useState(0)
   const pageKey = useMemo(() => location.hash.slice(1), [])
@@ -26,16 +26,16 @@ export function SharedPage({ id }: { id: string }) {
   const load = useCallback(async () => {
     if (!db) return setState({ at: 'offline' })
     try {
-      const [pages, count, reads, rows, verdicts] = await Promise.all([
+      const [pages, count, reads, verdicts] = await Promise.all([
         ask<Page[]>(db.from('pages').select('title,body,expires_at').eq('id', id)),
         ask<number>(db.rpc('sealed_count', { p_page: id })),
-        ask<Omit<Read, 'words'>[]>(db.from('reads').select('id,label,seconds').eq('page_id', id).order('id')),
-        ask<{ read_id: number; word: number }[]>(db.from('marks').select('read_id,word,reads!inner(page_id)').eq('reads.page_id', id).order('word')),
+        // One request for both, so a hand-in landing halfway cannot show a reader with no marks.
+        ask<(Omit<Read, 'words'> & { marks: { word: number }[] })[]>(db.from('reads').select('id,label,seconds,marks(word)').eq('page_id', id).order('id')),
         ask<{ word: number; is_real: boolean }[]>(db.from('verdicts').select('word,is_real').eq('page_id', id)),
       ])
       const page = pages[0]
       if (!page) return setState({ at: 'gone' })
-      const full = reads.map(r => ({ ...r, words: rows.filter(m => m.read_id === r.id).map(m => m.word) }))
+      const full = reads.map(({ marks, ...r }) => ({ ...r, words: marks.map(m => m.word).sort((a, b) => a - b) }))
       const [first, second] = full.sort((a, b) => Number(b.id === myRead) - Number(a.id === myRead))
       if (first && second) return setState({ at: 'done', page, reads: [first, second], ruled: new Map(verdicts.map(v => [v.word, v.is_real])) })
       if (first) return setState({ at: 'waiting', page, mine: first.words })
@@ -68,6 +68,7 @@ export function SharedPage({ id }: { id: string }) {
     try {
       const read = await ask<number>(db!.rpc('seal_marks', { p_page: id, p_label: name, p_words: [...marks], p_seconds: seconds }))
       keep(`read:${id}`, String(read)); await load(); scrollTo(0, 0)
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.panel h2')?.focus({ preventScroll: true }))
     } catch (e) {
       if (e instanceof Failure && e.message === 'page_full') await load()
       else if (e instanceof Failure && e.message === 'too_many_marks') setError('Mark 300 words or fewer.')
@@ -88,15 +89,16 @@ export function SharedPage({ id }: { id: string }) {
     try { await ask(db!.rpc('delete_page', { p_page: id })); go('/') } catch { setError('Unable to delete the page. Try again in a minute.') }
   }
 
-  const mine = state.at === 'done' ? new Set(state.reads[0].words) : state.at === 'waiting' ? new Set(state.mine) : marks
+  const both = state.at === 'done' ? spots(state.reads[0].words, state.reads[1].words) : []
+  const mine = state.at === 'done' ? new Set(both.filter(s => s.mine).flatMap(s => s.words)) : state.at === 'waiting' ? new Set(state.mine) : marks
   return <section className="check">
     <div className="intro"><h1>{page.title}</h1></div>
-    <Sheet body={page.body} mine={mine} theirs={state.at === 'done' ? new Set(state.reads[1].words) : undefined}
-      onToggle={state.at === 'reading' ? w => setMarks(old => { const next = new Set(old); if (!next.delete(w)) next.add(w); return next }) : undefined} />
+    <Sheet body={page.body} mine={mine} theirs={state.at === 'done' ? new Set(both.filter(s => s.theirs).flatMap(s => s.words)) : undefined}
+      onToggle={state.at === 'reading' ? w => setMarks(old => { const next = new Set(old); if (!next.delete(w)) next.add(w); draft.save(id, next); return next }) : undefined} />
     <aside className={state.at === 'done' ? 'panel' : 'panel still-reading'} aria-label={state.at === 'done' ? 'Result' : 'Your marks'}>
       {state.at === 'reading' && <>
         <h2>{state.ready ? 'The other reader is done' : 'You are the first reader'}</h2>
-        <p>Tap every word that looks wrong. If a word is missing, tap the word after the gap.{state.ready > 0 && ' You will see their marks when you hand in yours.'}</p>
+        <p>Tap every word that looks wrong. If a word is missing, tap the word after the gap.{state.ready > 0 && ' You will see their marks when you hand in yours.'} Take your time: the result says if either of you rushed.</p>
         <label htmlFor="name">Your name</label>
         <input id="name" name="name" autoComplete="given-name" maxLength={60} value={name} onChange={e => setName(e.target.value)} aria-invalid={!!error && !name.trim()} aria-describedby={error ? 'problem' : undefined} />
         <div className="hand-in"><p className="tally" role="status"><strong>{marks.size}</strong> marked</p>
@@ -106,7 +108,7 @@ export function SharedPage({ id }: { id: string }) {
           <button type="button" className="text-button" onClick={() => handIn(true)}>Hand in anyway</button></div>}
       </>}
       {state.at === 'full' && <><h2>Two people have already checked this page</h2><p>Ask whoever sent you the link for the result.</p></>}
-      {state.at === 'waiting' && <><h2>Your marks are in</h2><p>Now send this link to one other person. Do not tell them what you found. The result appears here when they hand in theirs.</p><Copy /></>}
+      {state.at === 'waiting' && <><h2 tabIndex={-1}>Your marks are in</h2><p>Now send this link to one other person. Do not tell them what you found. The result appears here when they hand in theirs.</p><Copy /></>}
       {state.at === 'done' && <Done state={state} isReader={state.reads[0].id === myRead} owner={!!owner} rule={rule} />}
       {error && <p id="problem" className="error" role="alert">{error}</p>}
       {owner && <button type="button" className="text-button" onClick={remove}>Delete this page</button>}
@@ -133,7 +135,7 @@ function Done({ state, isReader, owner, rule }: { state: Extract<State, { at: 'd
   const first = isReader ? 'You' : a.label
   const rushed = [a, b].filter(r => r.seconds !== null && r.seconds < briskSeconds(words.length))
   return <>
-    <h2>{isReader ? `You and ${b.label}` : `${a.label} and ${b.label}`}</h2>
+    <h2 tabIndex={-1}>{isReader ? `You and ${b.label}` : `${a.label} and ${b.label}`}</h2>
     <Verdict me={kept.filter(s => s.mine).length} them={kept.filter(s => s.theirs).length} both={kept.filter(s => s.mine && s.theirs).length} me_label={first} them_label={b.label}>
       {rushed.map(r => <p key={r.id} className="reply">{r === a ? first : b.label} handed in after {r.seconds} seconds. Reading this page once takes about {briskSeconds(words.length)}, so the real number is probably higher.</p>)}
     </Verdict>

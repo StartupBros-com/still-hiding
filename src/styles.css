@@ -32,16 +32,18 @@ footer { padding-block: 3rem 2rem; color: var(--soft); font-size: 0.9375rem; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.875rem; padding: 0.5rem 1.125rem; border: 2px solid var(--ink); border-radius: 4px; background: var(--ink); color: #fff; font: 650 1rem/1.2 var(--body); text-decoration: none; cursor: pointer; }
 .button:hover { background: #333a3e; border-color: #333a3e; }
 .button:disabled { opacity: 0.6; cursor: default; }
-.button.quiet { background: none; color: var(--ink); }
-.button.quiet:hover { background: var(--ink); color: #fff; }
+.nav { padding-block: 0.75rem; font-weight: 600; }
 .text-button { padding: 0.625rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; }
 
 .check { display: grid; gap: 1.5rem; padding-block: 1.5rem 3rem; }
 .intro { display: grid; gap: 0.75rem; }
 .intro p { max-width: 40rem; font-size: 1.1875rem; line-height: 1.45; }
-.intro em { font-style: normal; background: linear-gradient(transparent 45%, var(--nobody) 45% 92%, transparent 92%); }
+.intro em { font-style: normal; background: var(--nobody); padding-inline: 0.15em; }
 
 .sheet { background: var(--paper); padding: clamp(1.25rem, 5vw, 3.25rem); box-shadow: 0 1px 2px rgb(22 25 27 / 0.2), 0 14px 28px -18px rgb(22 25 27 / 0.45); font: 400 1.125rem/1.75 var(--body); overflow-wrap: anywhere; word-spacing: 0.1em; }
+.keys { display: none; margin-bottom: 1rem; font: 600 0.9375rem/1.4 var(--body); color: var(--them); }
+.sheet:has(.word:focus-visible) .keys { display: block; }
+.panel h2:focus { outline: none; }
 .line { font: inherit; }
 .line.gap { margin-top: 1rem; }
 .line.title { font: 400 1.75rem/1.25 var(--poster); }
@@ -63,6 +65,8 @@ button.word { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-a
 .line-mark { left: -0.02em; bottom: -0.06em; width: calc(100% + 0.04em); height: 0.3em; stroke: var(--them); z-index: 1; }
 .loop-mark path, .line-mark path { stroke-width: 2.75px; vector-effect: non-scaling-stroke; }
 .line-mark path { stroke-width: 4px; }
+.loop-mark.stray path { stroke: var(--soft); stroke-width: 2px; stroke-dasharray: 0.035 0.03; animation: none; }
+.margin-note { display: inline-block; margin: 0.1em 0.35em; padding: 0.2em 0.5em; background: var(--ink); color: #fff; font: 550 0.9375rem/1.3 var(--body); letter-spacing: 0; word-spacing: 0; text-align: start; }
 .highlighter { position: absolute; inset: 0.08em -0.12em; background: var(--nobody); transform-origin: left; }
 
 .panel { display: grid; gap: 0.875rem; align-content: start; scroll-margin-top: 1rem; }
@@ -72,15 +76,14 @@ button.word { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-a
 .error { color: #a01409; font-weight: 600; }
 .aside { color: var(--soft); font-size: 0.9375rem; }
 .reply { display: grid; gap: 0.5rem; padding: 0.875rem 1rem; background: rgb(255 255 255 / 0.6); font-size: 0.9375rem; }
-.reply code { font: 600 1.25rem/1 ui-monospace, 'SF Mono', Menlo, monospace; }
+.reply code { font: 600 1.05em/1 ui-monospace, 'SF Mono', Menlo, monospace; }
 
 .verdict { display: grid; gap: 0.875rem; justify-items: start; }
 .counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; width: 100%; }
-.counts div { display: flex; flex-direction: column-reverse; justify-content: flex-end; border-top: 4px solid var(--ink); padding-top: 0.5rem; }
-.counts .you { border-color: var(--you); }
-.counts .other { border-color: var(--them); }
-.counts dt { font-size: 0.875rem; line-height: 1.25; color: var(--soft); }
-.counts dd { font: 400 1.75rem/1.1 var(--poster); font-variant-numeric: tabular-nums; }
+.counts div { display: grid; gap: 0.375rem; align-content: start; justify-items: start; }
+.counts dt { font-weight: 600; line-height: 1.25; padding-inline: 0.35em; overflow-wrap: anywhere; }
+.key { position: relative; display: inline-block; }
+.counts dd { padding-inline: 0.2em; font: 400 1.75rem/1.1 var(--poster); font-variant-numeric: tabular-nums; }
 .big { padding: 0.75rem 1rem; background: var(--nobody); font-size: 1.1875rem; font-weight: 600; line-height: 1.15; width: 100%; }
 .big strong { display: block; font: 400 2.75rem/1 var(--poster); }
 .truth { display: grid; gap: 0.5rem; }
@@ -101,7 +104,8 @@ input:not([readonly]), textarea { margin-bottom: 0.75rem; }
 .copy { display: grid; gap: 0.5rem; justify-items: start; }
 
 .how { display: grid; gap: 1.5rem; padding-block: 2.5rem; border-top: 2px solid var(--ink); }
-.how h2 { font: 400 clamp(1.625rem, 4vw, 2.25rem)/1.12 var(--poster); max-width: 24ch; }
+.how h2 { font: 400 clamp(1.625rem, 4vw, 2.25rem)/1.12 var(--poster); max-width: 26ch; }
+.lead { max-width: 44rem; font-size: 1.1875rem; line-height: 1.45; }
 .columns { display: grid; gap: 1.5rem 2.5rem; }
 .columns div { display: grid; gap: 0.375rem; align-content: start; }
 table { border-collapse: collapse; width: 100%; max-width: 46rem; font-variant-numeric: tabular-nums; }
@@ -109,8 +113,9 @@ caption { text-align: start; font-weight: 650; padding-bottom: 0.5rem; }
 th, td { text-align: start; padding: 0.5rem 0.75rem 0.5rem 0; border-top: 1px solid var(--rule); font-weight: 400; vertical-align: top; }
 thead th { font-size: 0.875rem; color: var(--soft); line-height: 1.3; }
 .ours th, .ours td { font-weight: 750; }
-.limit { display: grid; gap: 0.375rem; max-width: 46rem; }
-.how .aside { max-width: 46rem; }
+.evidence { display: grid; gap: 1.5rem 2.5rem; }
+.evidence > div { display: grid; gap: 0.625rem; align-content: start; }
+.evidence table { margin-top: 0.5rem; }
 
 @media (min-width: 900px) {
   .check { grid-template-columns: minmax(0, 1fr) 21rem; column-gap: 3rem; }
@@ -120,15 +125,20 @@ thead th { font-size: 0.875rem; color: var(--soft); line-height: 1.3; }
   .panel.still-reading { position: sticky; top: 1.5rem; }
   .hand-in { position: static; }
   .columns { grid-template-columns: repeat(3, 1fr); }
+  .evidence { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 899px) {
-  .panel { background: var(--desk); }
+  /* The page to read is long and the button is below it, so the button comes along. */
+  .still-reading .hand-in { position: fixed; inset: auto 0 0; z-index: 2; padding: 0.625rem 1rem calc(0.625rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); }
+  .still-reading { padding-bottom: 5rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .loop-mark path { stroke-dasharray: 1; animation: draw 0.28s ease-out both; }
   .line-mark path { stroke-dasharray: 1; animation: draw 0.4s 0.35s ease-out both; }
   .highlighter { animation: swipe 0.7s 0.25s cubic-bezier(0.3, 0, 0.2, 1) both; }
+  .margin-note { animation: appear 0.3s 0.85s ease-out both; }
+  @keyframes appear { from { opacity: 0; } }
   @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   @keyframes swipe { from { transform: scaleX(0); } }
 }

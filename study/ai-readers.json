@@ -1,0 +1,11 @@
+{
+  "about": "What six AI models marked on the sample flyer on 2026-12-25, one pass each, through Amazon Bedrock. Numbers are word positions, as printed by: node scripts/make-sample.mjs --json. study/read-flyer.py made them.",
+  "readers": {
+    "zai.glm-5": [36, 44, 59, 76, 79, 119, 127, 136, 147, 149],
+    "moonshotai.kimi-k2.5": [36, 44, 48, 59, 76, 79, 93, 119, 127, 136, 147, 149],
+    "us.amazon.nova-pro-v1:0": [14, 15, 36, 44, 48, 49, 59, 64, 65, 76, 77, 79, 84, 85, 88, 93, 94, 95, 96, 99, 108, 119, 127, 136, 147, 148, 149, 162],
+    "us.amazon.nova-2-lite-v1:0": [44, 76, 119, 136, 148],
+    "qwen.qwen3-next-80b-a3b": [36, 44, 57, 59, 76, 79, 119, 127, 136, 147, 149],
+    "mistral.mistral-large-3-675b-instruct": [8, 36, 44, 59, 76, 79, 119, 127, 136, 147, 149]
+  }
+}

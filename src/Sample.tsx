@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import body from './sample-body.txt?raw'
 import sample from './sample.json'
-import { ask, backend, Failure, readerKey, keep, recall } from './api'
+import { ask, backend, draft, Failure, readerKey, keep, recall } from './api'
 import { estimate, rounded } from './estimate'
 import { Sheet } from './Sheet'
 import { Verdict } from './Verdict'
@@ -39,7 +39,7 @@ async function recorded(): Promise<Outcome> {
 }
 
 export function Sample() {
-  const [marks, setMarks] = useState<ReadonlySet<number>>(new Set())
+  const [marks, setMarks] = useState<ReadonlySet<number>>(() => draft.load(id))
   const [outcome, setOutcome] = useState<Outcome>()
   const [shown, setShown] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -62,7 +62,7 @@ export function Sample() {
 
   const toggle = (w: number) => {
     setNote('')
-    setMarks(old => { const next = new Set(old); if (!next.delete(w)) next.add(w); return next })
+    setMarks(old => { const next = new Set(old); if (!next.delete(w)) next.add(w); draft.save(id, next); return next })
   }
 
   async function handIn() {
@@ -80,7 +80,10 @@ export function Sample() {
     } catch { setOutcome(await recorded()) }
     finally {
       setBusy(false)
-      requestAnimationFrame(() => { if (innerWidth < 900) panel.current?.scrollIntoView({ block: 'start' }) })
+      requestAnimationFrame(() => {
+        panel.current?.querySelector('h2')?.focus({ preventScroll: true })
+        if (innerWidth < 900) panel.current?.scrollIntoView({ block: 'start' })
+      })
     }
   }
 
@@ -101,7 +104,20 @@ export function Sample() {
     return { mine, theirs, both, missed, stray: [...marks].filter(w => !real.has(w)).length }
   }, [outcome, marks])
 
-  const missedWords = useMemo(() => new Set(shown ? score?.missed.flatMap(a => a.words) : []), [shown, score])
+  // Draw each planted mistake as one thing: if I tapped "Saturday" and the AI tapped the date, both marks cover both words.
+  const drawn = useMemo(() => {
+    if (!outcome || !score) return
+    const theirs = new Set(outcome.partner.words), mine = new Set(marks)
+    for (const a of outcome.answers) {
+      const touched = a.words.filter(w => marks.has(w) || theirs.has(w))
+      if (score.mine.has(a.n)) touched.forEach(w => mine.add(w))
+      if (score.theirs.has(a.n)) touched.forEach(w => theirs.add(w))
+    }
+    const real = new Set(outcome.answers.flatMap(a => a.words))
+    return { mine, theirs, stray: new Set([...marks].filter(w => !real.has(w))),
+      missed: new Set(shown ? score.missed.flatMap(a => a.words) : []),
+      notes: new Map(shown ? score.missed.map(a => [a.words.at(-1)!, a.why] as const) : []) }
+  }, [outcome, score, marks, shown])
   const reveal = () => {
     setShown(true)
     requestAnimationFrame(() => document.querySelector('.highlighter')?.scrollIntoView({ block: 'center' }))
@@ -111,50 +127,51 @@ export function Sample() {
   return <section className="check">
     <div className="intro">
       <h1>What did you both miss?</h1>
-      <p>Two people check the same page without seeing each other’s marks. Where they overlap tells you how many mistakes are <em>still hiding</em>.</p>
+      <p>An AI has already proofread this flyer, and it is about to be printed. Tap everything that is wrong, facts included. Then see how many mistakes are <em>still hiding</em> from both of you.</p>
     </div>
-    <Sheet body={body} printed mine={marks} theirs={outcome && new Set(outcome.partner.words)} missed={missedWords} onToggle={outcome ? undefined : toggle} />
+    <Sheet body={body} printed mine={drawn?.mine ?? marks} theirs={drawn?.theirs} missed={drawn?.missed} notes={drawn?.notes} stray={drawn?.stray} onToggle={outcome ? undefined : toggle} />
 
     <aside className={outcome ? 'panel' : 'panel still-reading'} ref={panel} aria-label={outcome ? 'Result' : 'Your marks'}>
       {!outcome || !score ? <>
-        <h2>An AI has already proofread this flyer</h2>
-        <p>You are the second reader. Tap every word that looks wrong. Spelling is only part of it. When you hand in your marks, you will see what it marked.</p>
+        <h2>You are the second reader</h2>
+        <p>You cannot see what the AI marked until you hand in your own marks.</p>
         <div className="hand-in">
           <p className="tally" role="status"><strong>{marks.size}</strong> marked</p>
           <button type="button" className="button" onClick={handIn} disabled={busy}>{busy ? 'Handing in…' : 'Hand in my marks'}</button>
         </div>
         {note && <p className="error" role="alert">{note}</p>}
-        <button type="button" className="text-button" onClick={tryPeek}>Try to peek at its marks</button>
+        <button type="button" className="text-button" onClick={tryPeek}>Ask for its marks anyway</button>
         <div role="status">{peek && peek.status !== 'asking' && (peek.status === 'refused'
-          ? <div className="reply"><p>This page just asked the database for the other marks. The full reply:</p><code>[ ]</code>
-            <p>Nothing. The database keeps them back until yours are in, so neither of you can copy.</p></div>
-          : <p className="reply">The database is not answering right now, so there is nothing to peek at.</p>)}</div>
+          ? <div className="reply"><p>The database refused. It sent back an empty list: <code>[]</code></p>
+            <p>It keeps the AI’s marks sealed until yours are in. If you could copy, the count would mean nothing.</p></div>
+          : <p className="reply">The database is not answering right now, so there is nothing to ask for.</p>)}</div>
       </> : <>
-        <h2>You and the AI</h2>
+        <h2 tabIndex={-1}>You and the AI</h2>
         {outcome.recorded && <p className="reply">The database is not answering right now, so your marks were not saved. The AI’s marks are the same ones.</p>}
         <Verdict me={score.mine.size} them={score.theirs.size} both={score.both} them_label="The AI">
           {!shown && <button type="button" className="button" onClick={reveal}>Show what you both missed</button>}
         </Verdict>
-        {shown && <Truth missed={score.missed} found={score.mine.size + score.theirs.size - score.both} both={score.both} caught={outcome.caught} />}
+        {shown && <Truth extra={[...score.mine].filter(n => !score.theirs.has(n)).length} missed={score.missed} found={score.mine.size + score.theirs.size - score.both} both={score.both} caught={outcome.caught} />}
         {shown && <p className="aside">The AI is GLM-5. These are the marks it made on this flyer, unedited.</p>}
-        {score.stray > 0 && <p className="aside">{score.stray === 1 ? 'One of the words you marked was fine.' : `${score.stray} of the words you marked were fine.`}</p>}
+        {score.stray > 0 && <p className="aside">{score.stray === 1 ? 'One word you marked was fine. It has a dashed circle and does not count.' : `${score.stray} words you marked were fine. They have dashed circles and do not count.`}</p>}
         {shown && <>
           <Record pairs={outcome.pairs} />
           <div className="next"><Link href="/new" className="button">Check your own page</Link>
-            <button type="button" className="text-button" onClick={again}>Read the flyer again (it will not count)</button></div>
+            <button type="button" className="text-button" onClick={again}>Read the flyer again, just for practice</button></div>
         </>}
       </>}
     </aside>
   </section>
 }
 
-function Truth({ missed, found, both, caught }: { missed: Answer[]; found: number; both: number; caught: Map<number, number> }) {
+function Truth({ extra, missed, found, both, caught }: { extra: number; missed: Answer[]; found: number; both: number; caught: Map<number, number> }) {
   const e = estimate(found, both), guess = e ? rounded(e) : 0
   return <div className="truth">
     <h3>{missed.length ? `${missed.length} ${missed.length === 1 ? 'was' : 'were'} still hiding` : 'Nothing was hiding'}</h3>
     <p>{!e ? '' : missed.length === guess ? 'The estimate was right.' : missed.length >= e.low && missed.length <= e.high
-      ? `The estimate was ${guess}, and the true number is inside its range.` : `The estimate was ${guess}, so this time it was wrong.`}</p>
-    <ul>{missed.map(a => <li key={a.n}><mark>{a.wrong}</mark> <span>Should be {a.fix}. {a.why}{caught.has(a.n) && ` ${caught.get(a.n)}% of visitors caught it.`}</span></li>)}</ul>
+      ? `The estimate was about ${guess}, with a range of ${e.low} to ${e.high}.` : `The estimate was about ${guess}, so this time it was wrong.`}
+      {extra > 0 && ` You caught ${extra} that the AI missed.`}</p>
+    <ul>{missed.map(a => <li key={a.n}><mark>{a.wrong}</mark> <span>{a.why} It should be {a.fix}.{caught.has(a.n) && ` ${caught.get(a.n)}% of visitors caught it.`}</span></li>)}</ul>
   </div>
 }
 

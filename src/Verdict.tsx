@@ -5,10 +5,11 @@ import { estimate, rounded } from './estimate'
 export function Verdict({ me, them, both, me_label = 'You', them_label, children }: { me: number; them: number; both: number; me_label?: string; them_label: string; children?: ReactNode }) {
   const found = me + them - both, e = estimate(found, both), n = e ? rounded(e) : 0
   return <div className="verdict">
+    <h3>Mistakes found</h3>
     <dl className="counts">
-      <div className="you"><dt>{me_label}</dt><dd>{me}</dd></div>
-      <div className="other"><dt>{them_label}</dt><dd>{them}</dd></div>
-      <div><dt>Both</dt><dd>{both}</dd></div>
+      <div><dt><Key loop>{me_label}</Key></dt><dd>{me}</dd></div>
+      <div><dt><Key line>{them_label}</Key></dt><dd>{them}</dd></div>
+      <div><dt><Key loop line>Both</Key></dt><dd>{both}</dd></div>
     </dl>
     {e ? <>
       <p className="big" role="status">
@@ -22,8 +23,16 @@ export function Verdict({ me, them, both, me_label = 'You', them_label, children
   </div>
 }
 
+/** A name wearing the mark it stands for on the page. */
+function Key({ loop, line, children }: { loop?: boolean; line?: boolean; children: ReactNode }) {
+  return <span className="key">{children}
+    {line && <svg className="line-mark" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 5c20-4 34 3 50 0s30-3 46 1" /></svg>}
+    {loop && <svg className="loop-mark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M52 5C24 3 4 11 4 21s22 15 49 14 44-7 43-17S74 3 41 7" /></svg>}
+  </span>
+}
+
 function overlapReason(overlap: number) {
-  if (overlap >= 0.7) return 'You mostly found the same mistakes, so there are probably not many others.'
-  if (overlap >= 0.4) return 'Some of these were caught by only one of you, so others have probably slipped past you both.'
-  return 'Most of these were caught by only one of you, which means there are plenty that are easy to miss.'
+  if (overlap >= 0.7) return 'You both found mostly the same mistakes, so there are probably not many others.'
+  if (overlap >= 0.4) return 'Some mistakes were caught by only one of you, so others have probably slipped past you both.'
+  return 'Most mistakes were caught by only one of you, so there are probably more that are easy to miss.'
 }

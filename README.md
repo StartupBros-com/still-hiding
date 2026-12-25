@@ -2,7 +2,7 @@
 
 Two people proofread the same page without seeing each other's marks. How much they overlap tells you how many mistakes **neither** of them found.
 
-It is for whoever signs off a flyer, menu, programme or form before paying to print it. "Two of us have read it" sounds safe. This puts a number on what is left.
+It is for whoever signs off a flyer, menu, program or form before paying to print it. "Two of us have read it" sounds safe. This puts a number on what is left.
 
 ## Try it
 
@@ -30,7 +30,7 @@ Those are results on readers and essays the numbers were not fitted on. `python3
 
 **What it cannot do**
 
-- **It can be fooled by skimming.** Two people who only glance at a page agree on the easy mistakes, and that looks like proof. With both readers cut down to the obvious mistakes, the app says about 1 when about 9 are left. So it times both readers and says so when somebody rushed.
+- **It can be fooled by skimming.** Two people who only glance at a page agree on the easy mistakes, and that looks like proof. With both readers cut down to the obvious mistakes, the app guesses less than 1 on average when about 9 are left. So it times both readers and says so when somebody rushed.
 - The test data is grammar mistakes in essays by students learning English. Flyers may behave differently. The sample flyer keeps its own running score on real visitors, shown once there are ten.
 - On a short page the range is wide. "About 2" can mean 0 to 5.
 
@@ -39,11 +39,11 @@ Those are results on readers and essays the numbers were not fitted on. `python3
 The sum only works if the readers worked blind, so the rule lives in the database and not in the page.
 
 - Each browser makes its own random reader key and sends it as a request header. Postgres stores only its hash.
-- Row level security returns another reader's marks only to someone who has handed in their own. Before that the reply is an empty list. The "Try to peek" button on the sample makes that request for you and shows the reply.
-- Marks and seal are written in one step, so there is no draft to leak. Nobody can hand in twice, and a third reader is turned away.
-- The sample's answer key is sealed the same way.
+- Row level security returns another reader's marks only to someone who has handed in their own. Before that the reply is an empty list. The "Ask for its marks anyway" button on the sample makes that request for you and shows the reply.
+- Marks and seal are written in one step, so there is no draft to leak. Handing in again changes nothing, and a third reader is turned away.
+- The sample flyer follows the same rule in the database, but its answers are not a secret: they are in this repo, and in a recorded copy the page uses when the database is asleep.
 
-The rules are in [`migrations/`](migrations). `scripts/check-sealing.mjs` attacks them on a deployed backend with 30 checks.
+The rules are in [`migrations/`](migrations). `scripts/check-sealing.mjs` attacks them on a deployed backend with 34 checks.
 
 ## Built with AWS Amplify and an AI coding agent
 

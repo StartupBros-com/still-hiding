@@ -7,6 +7,10 @@ type Props = {
   mine: ReadonlySet<number>
   theirs?: ReadonlySet<number>
   missed?: ReadonlySet<number>
+  /** What is wrong, printed after the last word of a missed mistake. */
+  notes?: ReadonlyMap<number, string>
+  /** Words I marked that were fine. */
+  stray?: ReadonlySet<number>
   onToggle?: (word: number) => void
 }
 
@@ -18,7 +22,7 @@ const LOOPS = [
 ]
 
 /** The page being checked. Red loop: you. Blue line: the other reader. Yellow: nobody. */
-export function Sheet({ body, printed, mine, theirs, missed, onToggle }: Props) {
+export function Sheet({ body, printed, mine, theirs, missed, notes, stray, onToggle }: Props) {
   const lines = useMemo(() => layout(body), [body])
   const last = (lines.at(-1)?.words.at(-1)?.n ?? 0)
   const [at, setAt] = useState(0)
@@ -26,7 +30,7 @@ export function Sheet({ body, printed, mine, theirs, missed, onToggle }: Props) 
 
   const move = (e: KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 8, ArrowUp: -8, Home: -last, End: last }[e.key]
-    if (!step) return
+    if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
     e.preventDefault()
     const next = Math.min(last, Math.max(0, at + step))
     setAt(next)
@@ -34,7 +38,8 @@ export function Sheet({ body, printed, mine, theirs, missed, onToggle }: Props) 
   }
 
   return (
-    <div className={printed ? 'sheet printed' : 'sheet'} ref={root} role="group" aria-label="The page to check" onKeyDown={onToggle && move}>
+    <div className={printed ? 'sheet printed' : 'sheet'} ref={root} role="group" aria-label="The page to check" aria-describedby={onToggle && 'keys'} onKeyDown={onToggle && move}>
+      {onToggle && <p id="keys" className="keys">Move with the arrow keys. Press Enter to mark a word.</p>}
       {lines.map((line, i) => {
         const Tag = line.kind === 'title' || line.kind === 'heading' ? 'h2' : 'p'
         return (
@@ -45,13 +50,13 @@ export function Sheet({ body, printed, mine, theirs, missed, onToggle }: Props) 
                 {nobody && <span className="highlighter" aria-hidden="true" />}
                 <span className="ink">{w.text}</span>
                 {them && <svg className="line-mark" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 5c20-4 34 3 50 0s30-3 46 1" /></svg>}
-                {me && <svg className="loop-mark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d={LOOPS[w.n % LOOPS.length]} /></svg>}
+                {me && <svg className={stray?.has(w.n) ? 'loop-mark stray' : 'loop-mark'} viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d={LOOPS[w.n % LOOPS.length]} /></svg>}
               </>
-              const note = [me && 'marked by you', them && 'marked by the other reader', nobody && 'missed by both'].filter(Boolean).join(', ')
+              const note = [me && (stray?.has(w.n) ? 'marked by you, but fine' : 'marked by you'), them && 'marked by the other reader', nobody && 'missed by both'].filter(Boolean).join(', ')
               return <span key={w.n}>{onToggle
                 ? <button type="button" className="word" data-n={w.n} aria-pressed={me} tabIndex={w.n === at ? 0 : -1}
                     onFocus={() => setAt(w.n)} onClick={() => onToggle(w.n)}>{marks}</button>
-                : <span className="word" data-n={w.n}>{marks}{note && <span className="sr"> ({note})</span>}</span>} </span>
+                : <span className="word" data-n={w.n}>{marks}{note && <span className="sr"> ({note})</span>}</span>}{notes?.has(w.n) && <span className="margin-note">{notes.get(w.n)}</span>} </span>
             })}
           </Tag>
         )

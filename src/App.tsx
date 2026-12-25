@@ -29,7 +29,7 @@ export function App() {
   return <>
     <header className="top">
       <Link href="/" className="name">Still Hiding</Link>
-      {path !== '/new' && <Link href="/new" className="button quiet">Check your own page</Link>}
+      {path !== '/new' && <Link href="/new" className="nav">Check your own page</Link>}
     </header>
     <main>
       {shared ? <SharedPage key={shared} id={shared} />
