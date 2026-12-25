@@ -23,7 +23,7 @@ export function NewPage() {
       go(`/p/${id}#${page}`)
     } catch (e) {
       setBusy(false)
-      setError({ say: e instanceof Failure && e.message === 'too_many_pages' ? 'Too many pages were made in the last hour. Your text is still here. Try again in an hour.' : 'Unable to save the page. Your text is still here. Try again in a minute.' })
+      setError({ say: e instanceof Failure && e.message === 'too_many_pages' ? 'Too many pages have been made for now. Your text is still here. Try again later.' : 'Unable to save the page. Your text is still here. Try again in a minute.' })
     }
   }
 

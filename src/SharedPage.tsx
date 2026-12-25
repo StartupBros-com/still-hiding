@@ -20,6 +20,7 @@ export function SharedPage({ id }: { id: string }) {
   const [saved] = useState(() => draft.load(id)), [marks, setMarks] = useState(saved.marks)
   const [name, setName] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const opened = useRef(0), [rushing, setRushing] = useState(0)
+  const nameless = error === NO_NAME && !name.trim()
   const elapsed = () => Math.round((performance.now() - opened.current) / 1000)
   const pageKey = useMemo(() => location.hash.slice(1), [])
   const owner = recall(`owner:${id}`), myRead = Number(recall(`read:${id}`) ?? 0)
@@ -102,8 +103,8 @@ export function SharedPage({ id }: { id: string }) {
         <h2>{state.ready ? 'The other reader is done' : 'You are the first reader'}</h2>
         <p>Tap every word that looks wrong. If a word is missing, tap the word after the gap.{state.ready > 0 && ' You will see their marks when you hand in yours.'} Take your time: the result says if either of you rushed.</p>
         <label htmlFor="name">Your name</label>
-        <input id="name" name="name" autoComplete="given-name" maxLength={60} value={name} onChange={e => setName(e.target.value)} aria-invalid={error === NO_NAME} aria-describedby={error === NO_NAME ? 'problem' : undefined} />
-        {error === NO_NAME && <p id="problem" className="error" role="alert">{error}</p>}
+        <input id="name" name="name" autoComplete="given-name" maxLength={60} value={name} onChange={e => setName(e.target.value)} aria-invalid={nameless} aria-describedby={nameless ? 'problem' : undefined} />
+        {nameless && <p id="problem" className="error" role="alert">{error}</p>}
         <HandIn count={marks.size} busy={busy} onHandIn={() => handIn()}>
           {rushing > 0 && <div className="reply" role="alert"><p>That took {rushing === 1 ? 'a second' : `${rushing} seconds`}. Reading this page once takes about {briskSeconds(wordCount(page.body))}. A quick look finds the easy mistakes and makes the page seem cleaner than it is.</p>
             <button type="button" className="button" onClick={() => setRushing(0)}>Keep reading</button>
