@@ -1,0 +1,156 @@
+{
+ "answers": [
+  {
+   "n": 0,
+   "words": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "wrong": "Saturday, April 18, 2027",
+   "fix": "Saturday, April 17",
+   "why": "April 18, 2027 is a Sunday."
+  },
+  {
+   "n": 1,
+   "words": [
+    36
+   ],
+   "wrong": "libary",
+   "fix": "library",
+   "why": "Spelling."
+  },
+  {
+   "n": 2,
+   "words": [
+    43,
+    44
+   ],
+   "wrong": "the the",
+   "fix": "the",
+   "why": "The word is printed twice."
+  },
+  {
+   "n": 3,
+   "words": [
+    59
+   ],
+   "wrong": "tomatos",
+   "fix": "tomatoes",
+   "why": "Spelling."
+  },
+  {
+   "n": 4,
+   "words": [
+    76
+   ],
+   "wrong": "weak",
+   "fix": "week",
+   "why": "A real word, but the wrong one."
+  },
+  {
+   "n": 5,
+   "words": [
+    79
+   ],
+   "wrong": "form",
+   "fix": "from",
+   "why": "A real word, but the wrong one."
+  },
+  {
+   "n": 6,
+   "words": [
+    89,
+    90,
+    91,
+    92,
+    93,
+    94
+   ],
+   "wrong": "Grand raffle draw at 3:30 pm",
+   "fix": "before 3 pm",
+   "why": "The fair closes at 3 pm."
+  },
+  {
+   "n": 7,
+   "words": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108
+   ],
+   "wrong": "Family ticket for two adults and two children: $18",
+   "fix": "less than $16",
+   "why": "Two adults and two children cost $16 without the family ticket."
+  },
+  {
+   "n": 8,
+   "words": [
+    119
+   ],
+   "wrong": "there",
+   "fix": "their",
+   "why": "A real word, but the wrong one."
+  },
+  {
+   "n": 9,
+   "words": [
+    127
+   ],
+   "wrong": "accross",
+   "fix": "across",
+   "why": "Spelling."
+  },
+  {
+   "n": 10,
+   "words": [
+    136
+   ],
+   "wrong": "recieve",
+   "fix": "receive",
+   "why": "Spelling."
+  },
+  {
+   "n": 11,
+   "words": [
+    145,
+    146,
+    147,
+    148
+   ],
+   "wrong": "will move the gym",
+   "fix": "move to the gym",
+   "why": "A word is missing."
+  },
+  {
+   "n": 12,
+   "words": [
+    149
+   ],
+   "wrong": "Its",
+   "fix": "It's",
+   "why": "Missing apostrophe."
+  }
+ ],
+ "partner": {
+  "label": "An AI proofreader (GLM-5)",
+  "words": [
+   36,
+   44,
+   59,
+   76,
+   79,
+   119,
+   127,
+   136,
+   147,
+   149
+  ]
+ }
+}
