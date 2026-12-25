@@ -73,6 +73,10 @@ BACKEND_URL=... BACKEND_KEY=... pnpm check:sealing
 
 To change the sample flyer, edit `src/sample-body.txt` and the list in `scripts/make-sample.mjs`, then write a new migration.
 
+## The demo video
+
+[`video/film.mjs`](video/film.mjs) films the live app one frame at a time, with real clicks and two real browser sessions, and times each click to a word of [`video/narration.json`](video/narration.json). `video/voice.py` records the narration, and `video/make.sh` joins the two.
+
 ## Licence
 
 MIT
