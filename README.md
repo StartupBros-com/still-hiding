@@ -41,7 +41,7 @@ The sum only works if the readers worked blind, so the rule lives in the databas
 - Each browser makes its own random reader key and sends it as a request header. Postgres stores only its hash.
 - Row level security returns another reader's marks only to someone who has handed in their own. Before that the reply is an empty list. The "Ask for its marks anyway" button on the sample makes that request for you and shows the reply.
 - Marks and seal are written in one step, so there is no draft to leak. Handing in again changes nothing, and a third reader is turned away.
-- The sample flyer follows the same rule in the database, but its answers are not a secret: they are in this repo, and in a recorded copy the page uses when the database is asleep.
+- The sample flyer follows the same rule in the database, but neither its answers nor the AI's marks are a secret: both are in this repo, and in a recorded copy the page uses when the database is asleep.
 
 The rules are in [`migrations/`](migrations). `scripts/check-sealing.mjs` attacks them on a deployed backend with 34 checks.
 

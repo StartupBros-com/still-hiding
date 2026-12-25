@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ask, backend, draft, Failure, keep, readerKey, recall } from './api'
 import { briskSeconds, layout, spots, type Spot } from './text'
 import { Sheet } from './Sheet'
+import { HandIn } from './HandIn'
 import { Verdict } from './Verdict'
 import { go, Link } from './App'
 
@@ -16,9 +17,10 @@ type State =
 
 export function SharedPage({ id }: { id: string }) {
   const [state, setState] = useState<State>({ at: 'loading' })
-  const [marks, setMarks] = useState<ReadonlySet<number>>(() => draft.load(id))
+  const [saved] = useState(() => draft.load(id)), [marks, setMarks] = useState(saved.marks)
   const [name, setName] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const opened = useRef(0), [rushing, setRushing] = useState(0)
+  const elapsed = () => Math.round((performance.now() - opened.current) / 1000)
   const pageKey = useMemo(() => location.hash.slice(1), [])
   const owner = recall(`owner:${id}`), myRead = Number(recall(`read:${id}`) ?? 0)
   const db = useMemo(() => { try { return backend({ page: pageKey, reader: readerKey(id), owner }) } catch { return undefined } }, [id, pageKey, owner])
@@ -44,7 +46,7 @@ export function SharedPage({ id }: { id: string }) {
   }, [db, id, myRead])
 
   useEffect(() => { void load() }, [load])
-  useEffect(() => { if (state.at === 'reading' && !opened.current) opened.current = performance.now() }, [state.at])
+  useEffect(() => { if (state.at === 'reading' && !opened.current) opened.current = performance.now() - saved.seconds * 1000 }, [state.at, saved])
   useEffect(() => {
     if (state.at !== 'waiting') return
     const t = setInterval(() => { if (!document.hidden) void load() }, 5000)
@@ -61,8 +63,8 @@ export function SharedPage({ id }: { id: string }) {
   const { page } = state
 
   async function handIn(anyway = false) {
-    if (!name.trim()) { setError('Add your name, so the other reader knows whose marks these are.'); document.getElementById('name')?.focus(); return }
-    const seconds = Math.round((performance.now() - opened.current) / 1000)
+    if (!name.trim()) { setError(NO_NAME); document.getElementById('name')?.focus(); return }
+    const seconds = elapsed()
     if (!anyway && seconds < briskSeconds(wordCount(page.body))) { setError(''); setRushing(Math.max(1, seconds)); return }
     setRushing(0); setBusy(true); setError('')
     try {
@@ -94,28 +96,31 @@ export function SharedPage({ id }: { id: string }) {
   return <section className="check">
     <div className="intro"><h1>{page.title}</h1></div>
     <Sheet body={page.body} mine={mine} theirs={state.at === 'done' ? new Set(both.filter(s => s.theirs).flatMap(s => s.words)) : undefined}
-      onToggle={state.at === 'reading' ? w => setMarks(old => { const next = new Set(old); if (!next.delete(w)) next.add(w); draft.save(id, next); return next }) : undefined} />
+      onToggle={state.at === 'reading' ? w => setMarks(old => { const next = new Set(old); if (!next.delete(w)) next.add(w); draft.save(id, next, elapsed()); return next }) : undefined} />
     <aside className={state.at === 'done' ? 'panel' : 'panel still-reading'} aria-label={state.at === 'done' ? 'Result' : 'Your marks'}>
       {state.at === 'reading' && <>
         <h2>{state.ready ? 'The other reader is done' : 'You are the first reader'}</h2>
         <p>Tap every word that looks wrong. If a word is missing, tap the word after the gap.{state.ready > 0 && ' You will see their marks when you hand in yours.'} Take your time: the result says if either of you rushed.</p>
         <label htmlFor="name">Your name</label>
-        <input id="name" name="name" autoComplete="given-name" maxLength={60} value={name} onChange={e => setName(e.target.value)} aria-invalid={!!error && !name.trim()} aria-describedby={error ? 'problem' : undefined} />
-        <div className="hand-in"><p className="tally" role="status"><strong>{marks.size}</strong> marked</p>
-          <button type="button" className="button" onClick={() => handIn()} disabled={busy}>{busy ? 'Handing in…' : 'Hand in my marks'}</button></div>
-        {rushing > 0 && <div className="reply" role="alert"><p>That took {rushing === 1 ? 'a second' : `${rushing} seconds`}. Reading this page once takes about {briskSeconds(wordCount(page.body))}. A quick look finds the easy mistakes and makes the page seem cleaner than it is.</p>
-          <button type="button" className="button" onClick={() => setRushing(0)}>Keep reading</button>
-          <button type="button" className="text-button" onClick={() => handIn(true)}>Hand in anyway</button></div>}
+        <input id="name" name="name" autoComplete="given-name" maxLength={60} value={name} onChange={e => setName(e.target.value)} aria-invalid={error === NO_NAME} aria-describedby={error === NO_NAME ? 'problem' : undefined} />
+        {error === NO_NAME && <p id="problem" className="error" role="alert">{error}</p>}
+        <HandIn count={marks.size} busy={busy} onHandIn={() => handIn()}>
+          {rushing > 0 && <div className="reply" role="alert"><p>That took {rushing === 1 ? 'a second' : `${rushing} seconds`}. Reading this page once takes about {briskSeconds(wordCount(page.body))}. A quick look finds the easy mistakes and makes the page seem cleaner than it is.</p>
+            <button type="button" className="button" onClick={() => setRushing(0)}>Keep reading</button>
+            <button type="button" className="text-button" onClick={() => handIn(true)}>Hand in anyway</button></div>}
+          {error && error !== NO_NAME && <p className="error" role="alert">{error}</p>}
+        </HandIn>
       </>}
       {state.at === 'full' && <><h2>Two people have already checked this page</h2><p>Ask whoever sent you the link for the result.</p></>}
       {state.at === 'waiting' && <><h2 tabIndex={-1}>Your marks are in</h2><p>Now send this link to one other person. Do not tell them what you found. The result appears here when they hand in theirs.</p><Copy /></>}
       {state.at === 'done' && <Done state={state} isReader={state.reads[0].id === myRead} owner={!!owner} rule={rule} />}
-      {error && <p id="problem" className="error" role="alert">{error}</p>}
+      {error && state.at !== 'reading' && <p className="error" role="alert">{error}</p>}
       {owner && <button type="button" className="text-button" onClick={remove}>Delete this page</button>}
     </aside>
   </section>
 }
 
+const NO_NAME = 'Add your name, so the other reader knows whose marks these are.'
 const wordCount = (body: string) => layout(body).reduce((n, l) => n + l.words.length, 0)
 
 function Copy() {

@@ -37,12 +37,15 @@ const store = {
 const kept = new Map<string, string>()
 export function keep(name: string, value: string) { kept.set(name, value); store.set(name, value) }
 export function recall(name: string) { return kept.get(name) ?? store.get(name) ?? undefined }
-/** Marks not handed in yet, kept so a reload or a stray tap does not lose them. */
+/** Marks not handed in yet, and the seconds spent on them, so a reload loses neither. */
 export const draft = {
-  load(page: string): ReadonlySet<number> {
-    try { return new Set((JSON.parse(recall(`draft:${page}`) ?? '[]') as unknown[]).filter((n): n is number => Number.isInteger(n))) } catch { return new Set() }
+  load(page: string): { marks: ReadonlySet<number>; seconds: number } {
+    try {
+      const { marks, seconds } = JSON.parse(recall(`draft:${page}`) ?? '') as { marks: unknown[]; seconds: unknown }
+      return { marks: new Set(marks.filter((n): n is number => Number.isInteger(n))), seconds: Number(seconds) || 0 }
+    } catch { return { marks: new Set(), seconds: 0 } }
   },
-  save(page: string, marks: ReadonlySet<number>) { keep(`draft:${page}`, JSON.stringify([...marks])) },
+  save(page: string, marks: ReadonlySet<number>, seconds: number) { keep(`draft:${page}`, JSON.stringify({ marks: [...marks], seconds })) },
 }
 export function readerKey(page: string) {
   const name = `reader:${page}`, old = recall(name)

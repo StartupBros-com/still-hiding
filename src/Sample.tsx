@@ -4,6 +4,7 @@ import sample from './sample.json'
 import { ask, backend, draft, Failure, readerKey, keep, recall } from './api'
 import { estimate, rounded } from './estimate'
 import { Sheet } from './Sheet'
+import { HandIn } from './HandIn'
 import { Verdict } from './Verdict'
 import { Link } from './App'
 
@@ -39,14 +40,15 @@ async function recorded(): Promise<Outcome> {
 }
 
 export function Sample() {
-  const [marks, setMarks] = useState<ReadonlySet<number>>(() => draft.load(id))
+  const [saved] = useState(() => draft.load(id)), [marks, setMarks] = useState(saved.marks)
   const [outcome, setOutcome] = useState<Outcome>()
   const [shown, setShown] = useState(false)
   const [busy, setBusy] = useState(false)
   const [practice, setPractice] = useState<Outcome>()
   const [peek, setPeek] = useState<Peek>()
   const [note, setNote] = useState('')
-  const panel = useRef<HTMLElement>(null), opened = useRef(performance.now())
+  const panel = useRef<HTMLElement>(null), opened = useRef(performance.now() - saved.seconds * 1000)
+  const seconds = () => Math.round((performance.now() - opened.current) / 1000)
 
   // Someone who has already handed in sees their result, not a second go at the same flyer.
   useEffect(() => {
@@ -62,7 +64,7 @@ export function Sample() {
 
   const toggle = (w: number) => {
     setNote('')
-    setMarks(old => { const next = new Set(old); if (!next.delete(w)) next.add(w); draft.save(id, next); return next })
+    setMarks(old => { const next = new Set(old); if (!next.delete(w)) next.add(w); draft.save(id, next, seconds()); return next })
   }
 
   async function handIn() {
@@ -73,7 +75,7 @@ export function Sample() {
       if (practice) { setOutcome(practice); return }
       const reader = readerKey(id)
       try {
-        await ask(backend({ page: pageKey, reader }).rpc('seal_marks', { p_page: id, p_label: 'Visitor', p_words: words, p_seconds: Math.round((performance.now() - opened.current) / 1000) }))
+        await ask(backend({ page: pageKey, reader }).rpc('seal_marks', { p_page: id, p_label: 'Visitor', p_words: words, p_seconds: seconds() }))
       } catch (e) { if (!(e instanceof Failure) || e.message === 'offline') throw e }
       keep(SAVED, JSON.stringify(words))
       setOutcome(await results(reader))
@@ -134,13 +136,9 @@ export function Sample() {
     <aside className={outcome ? 'panel' : 'panel still-reading'} ref={panel} aria-label={outcome ? 'Result' : 'Your marks'}>
       {!outcome || !score ? <>
         <h2>You are the second reader</h2>
-        <p>You cannot see what the AI marked until you hand in your own marks.</p>
-        <div className="hand-in">
-          <p className="tally" role="status"><strong>{marks.size}</strong> marked</p>
-          <button type="button" className="button" onClick={handIn} disabled={busy}>{busy ? 'Handing in…' : 'Hand in my marks'}</button>
-        </div>
-        {note && <p className="error" role="alert">{note}</p>}
-        <button type="button" className="text-button" onClick={tryPeek}>Ask for its marks anyway</button>
+        <p>{practice ? 'This is practice, so these marks will not be saved.' : 'You cannot see what the AI marked until you hand in your own marks.'}</p>
+        <HandIn count={marks.size} busy={busy} onHandIn={handIn}>{note && <p className="error" role="alert">{note}</p>}</HandIn>
+        {!practice && <button type="button" className="text-button" onClick={tryPeek}>Ask for its marks anyway</button>}
         <div role="status">{peek && peek.status !== 'asking' && (peek.status === 'refused'
           ? <div className="reply"><p>The database refused. It sent back an empty list: <code>[]</code></p>
             <p>It keeps the AI’s marks sealed until yours are in. If you could copy, the count would mean nothing.</p></div>
