@@ -75,7 +75,7 @@ To change the sample flyer, edit `src/sample-body.txt` and the list in `scripts/
 
 ## The demo video
 
-[`video/film.mjs`](video/film.mjs) films the live app one frame at a time, with real clicks and two real browser sessions, and times each click to a word of [`video/narration.json`](video/narration.json). `video/voice.py` records the narration, and `video/make.sh` joins the two.
+[`video/film.mjs`](video/film.mjs) films the live app one frame at a time in a headless browser and times the clicks to [`video/narration.json`](video/narration.json). The second reader opens the page from a second address of the app, so it has its own storage and its own key. `video/voice.py` makes the narration with ElevenLabs, and `video/make.sh` films in three parts and adds the voice.
 
 ## Licence
 

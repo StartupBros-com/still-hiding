@@ -2,7 +2,8 @@
 # Films the demo in three parts at once and joins them with the voice.
 # Usage: SITE=... ALT=... ATTACK=... BROWSER=... ./make.sh <work folder> <out.mp4>     (run voice.py <work folder> first)
 set -euo pipefail
-cd "$(dirname "$0")"; work=$1 out=$2
+work=$(realpath "$1") out=$(realpath "$2")   # ffmpeg reads the list of parts from its own folder
+cd "$(dirname "$0")"
 FROM=flyer TO=sealed node film.mjs "$work" "$work/part1.mp4" & a=$!
 FROM=overlap TO=tested node film.mjs "$work" "$work/part2.mp4" & b=$!
 FROM=own TO=close node film.mjs "$work" "$work/part3.mp4" & c=$!

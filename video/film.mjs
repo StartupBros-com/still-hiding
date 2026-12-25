@@ -2,6 +2,7 @@
 // Usage: SITE=<app address> ALT=<a second address of the same app, for the second reader> ATTACK=<saved output of check-sealing.mjs>
 //        BROWSER=<chrome-headless-shell> [FPS=30] [FROM=scene] [TO=scene] node film.mjs <folder with scenes.json> <out.mp4>
 // The picture only. make.sh films it in parts and adds the voice.
+// Film a preview, not production: each run hands in the sample flyer, and those marks would count as visitors.
 import { chromium } from 'playwright-core'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
