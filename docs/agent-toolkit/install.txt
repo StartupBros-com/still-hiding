@@ -1,0 +1,5 @@
+# 2026-12-25T09:05Z
+$ aws --version
+aws-cli/2.44.8 Python/3.14.10 Linux/6.18.58.1-microsoft-standard-WSL2 exe/x86_64.ubuntu.24
+$ aws agent-toolkit add-skill --skill-name aws-amplify --agent claude-code
+  Installed aws-amplify (v3) to Claude Code — ~/.claude/skills.

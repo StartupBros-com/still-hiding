@@ -1,0 +1,13 @@
+{
+  "name": "still-hiding",
+  "env": { "production": {}, "preview": {} },
+  "deploy": {
+    "install": "corepack enable && pnpm install --frozen-lockfile",
+    "build": "pnpm run build",
+    "output_directory": "dist"
+  },
+  "spa_fallback": "/index.html",
+  "backend": {
+    "auth": { "appName": "Still Hiding", "emailAndPassword": { "enabled": false } }
+  }
+}
