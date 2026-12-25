@@ -1,0 +1,2 @@
+overrides:
+  better-auth: ^1.7.16   # Amplify's client brings an older one with a known flaw in phone sign-in, which this app does not use

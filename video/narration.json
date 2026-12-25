@@ -1,0 +1,13 @@
+[
+  { "id": "flyer",   "say": "This flyer goes to the printer today. An AI has proofread it. Now it's your turn.", "pad": 0.5 },
+  { "id": "mark",    "say": "You circle what looks wrong. A typo. A doubled word. A raffle at three thirty, for a fair that closes at three.", "pad": 0.7 },
+  { "id": "sealed",  "say": "You'd like to see what the AI marked. The database says no. Its marks stay sealed until you hand in yours.", "pad": 0.7 },
+  { "id": "overlap", "say": "Red is you. Blue is the AI. You caught the raffle, and it didn't. It caught four that you missed. But how many did you both miss?", "pad": 0.7 },
+  { "id": "count",   "say": "The overlap tells you. When two readers keep finding the same mistakes, there probably aren't many others. When they keep finding different ones, there must be more. Here, it's about two.", "pad": 0.9 },
+  { "id": "truth",   "say": "We planted the mistakes on this flyer, so we can check. Two were still hiding. April eighteenth is a Sunday, not a Saturday. And the family ticket costs more than four separate ones.", "pad": 0.9 },
+  { "id": "tested",  "say": "It won't always be exactly right, so it shows you a range. We tested it on ten people who had corrected the same fifty essays, and it beat the textbook formula.", "pad": 0.7 },
+  { "id": "own",     "say": "Now try your own page. Paste the words, read it, and send one link to one other person. No accounts. The moment Rosa hands in, you both see the answer.", "pad": 0.9 },
+  { "id": "skim",    "say": "There's one way to fool it. Two people who skim find the same easy mistakes, and that looks just like a clean page. So it times you both, and says so when somebody rushed.", "pad": 0.7 },
+  { "id": "built",   "say": "An AI coding agent built this with the AWS Amplify skill. Amplify hosts the page and runs the Postgres database, and the sealing rule lives in there, not in the page. A script attacks the live site to prove it. Thirty-four checks, all passing.", "pad": 0.8 },
+  { "id": "close",   "say": "This is Still Hiding, made for the AWS Amplify Your Ideas Competition. Two people checked it. Now you know roughly what's left.", "pad": 1.6 }
+]

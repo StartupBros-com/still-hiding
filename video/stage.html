@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>stage</title>
+<style>
+@font-face { font-family: Franklin; src: url(/film/franklin.woff2); font-weight: 100 900; }
+@font-face { font-family: Slab; src: url(/film/slab.woff2); }
+* { box-sizing: border-box; margin: 0; }
+html, body { overflow: clip; }
+body { width: 1920px; height: 1080px; background: #d7dde0; color: #16191b; font-family: Franklin; }
+#view { position: absolute; inset: 0 0 150px; overflow: clip; }
+.world { position: absolute; inset: 0; transform-origin: 0 0; opacity: 0; }   /* waiting scenes stay laid out, so their fonts load */
+.world.on { opacity: 1; z-index: 1; }
+iframe { position: absolute; border: 0; background: #d7dde0; }
+.phone { position: absolute; border: 9px solid #16191b; border-radius: 44px; overflow: hidden; background: #16191b; box-shadow: 0 18px 50px rgb(22 25 27 / 0.3); }
+.phone iframe { inset: 0; border-radius: 35px; }
+#band { z-index: 2; position: absolute; inset: 930px 0 0; background: #16191b; display: grid; place-content: center; text-align: center; }
+#band p { color: #fff; font-size: 45px; font-weight: 560; line-height: 1.22; max-width: 1720px; text-wrap: balance; }
+#cursor { position: absolute; left: 0; top: 0; width: 46px; height: 46px; filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.35)); display: none; pointer-events: none; z-index: 3; }
+.file { position: absolute; left: 70px; top: 48px; width: 1780px; height: 834px; background: #fff; box-shadow: 0 10px 40px rgb(22 25 27 / 0.18); overflow: hidden; }
+.file b { display: block; padding: 20px 34px; background: #16191b; color: #fff; font-size: 28px; font-weight: 600; }
+.file pre { padding: 26px 34px; font: 500 28px/1.44 ui-monospace, 'DejaVu Sans Mono', monospace; white-space: pre; }
+.file mark { background: #ffd931; color: inherit; }
+#close { background: #d7dde0; }
+#close h1 { position: absolute; left: 0; right: 0; top: 250px; text-align: center; font: 400 190px/1 Slab; }
+#close h1 span { background: #ffd931; padding: 0 0.14em; }
+#close p { position: absolute; left: 0; right: 0; top: 520px; text-align: center; font-size: 50px; font-weight: 500; }
+#close p + p { top: 640px; font-size: 38px; color: #4c555a; }
+</style>
+<div id="view"><div id="sample" class="world"></div><div id="own" class="world"></div><div id="skim" class="world"></div>
+<div id="skill" class="world"><div class="file"><b></b><pre></pre></div></div><div id="rule" class="world"><div class="file"><b></b><pre></pre></div></div><div id="attack" class="world"><div class="file"><b></b><pre></pre></div></div>
+<div id="close" class="world"><h1>Still <span>Hiding</span></h1><p>How many mistakes did you both miss?</p><p>Made for the AWS Amplify Your Ideas Competition</p></div></div>
+<div id="band"><p></p></div>
+<svg id="cursor" viewBox="0 0 24 24"><path d="M5 2l14 11h-7l4 8-3 1.4-4-8L5 19z" fill="#16191b" stroke="#fff" stroke-width="1.4"/></svg>
