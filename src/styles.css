@@ -113,7 +113,7 @@ table { border-collapse: collapse; width: 100%; max-width: 46rem; font-variant-n
 caption { text-align: start; font-weight: 650; padding-bottom: 0.5rem; }
 th, td { text-align: start; padding: 0.5rem 0.75rem 0.5rem 0; border-top: 1px solid var(--rule); font-weight: 400; vertical-align: top; }
 thead th { font-size: 0.875rem; color: var(--soft); line-height: 1.3; }
-.ours th, .ours td { font-weight: 750; }
+td.ours { font-weight: 750; }
 .evidence { display: grid; gap: 1.5rem 2.5rem; }
 .evidence > div { display: grid; gap: 0.625rem; align-content: start; }
 .evidence table { margin-top: 0.5rem; }

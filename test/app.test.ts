@@ -1,23 +1,38 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { estimate, rounded } from '../src/estimate'
+import { estimate, vague } from '../src/estimate'
 import { layout, spots } from '../src/text'
 import recorded from '../src/recorded.json'
 import sample from '../src/sample.json'
 
 describe('estimate', () => {
-  it('has nothing to say when nobody found anything', () => expect(estimate(0, 0)).toBeNull())
+  it('has nothing to say when the readers share nothing', () => { expect(estimate(0, 0, 0)).toBeNull(); expect(estimate(6, 4, 0)).toBeNull() })
+  it('never hides more mistakes than the page has words left', () => {
+    expect(estimate(7, 10, 6, 20)).toEqual({ low: 1, hidden: 4, high: 9 })
+    expect(estimate(8, 8, 1, 20)).toBeNull() // even the low end does not fit on the page
+  })
+  it('only says "at least" when the middle number means nothing', () => {
+    expect(vague(estimate(13, 13, 1, 60)!, 25)).toBe(true); expect(vague(estimate(13, 13, 1)!, 25)).toBe(true)
+    for (let me = 1; me <= 13; me++) for (let both = 1; both <= Math.min(me, 10); both++) if (me - both <= 3) expect(vague(estimate(me, 10, both, 140)!, me + 10 - both)).toBe(false)
+  })
   it('falls as the overlap grows', () => {
-    const n = [0, 2, 5, 8].map(shared => estimate(10, shared)!.hidden)
+    const n = [1, 3, 6, 9].map(both => estimate(10, 10, both)!.hidden)
     expect(n).toEqual([...n].sort((a, b) => b - a)); expect(n[0]).toBeGreaterThan(n[3]! * 3)
   })
   it('keeps the number inside its own range', () => {
-    for (let found = 1; found <= 60; found++) for (let shared = 0; shared <= found; shared++) {
-      const e = estimate(found, shared)!
+    for (let mine = 1; mine <= 21; mine += 2) for (let theirs = 1; theirs <= mine; theirs += 2) for (let both = 1; both <= theirs; both += 2) {
+      const e = estimate(mine, theirs, both)!
       expect(e.low).toBeLessThanOrEqual(e.hidden); expect(e.high).toBeGreaterThanOrEqual(e.hidden)
-      expect(rounded(e)).toBeGreaterThanOrEqual(e.low); expect(rounded(e)).toBeLessThanOrEqual(e.high)
+      expect(estimate(theirs, mine, both)).toEqual(e) // it does not matter who is who
     }
+  })
+  // From study/check.py, which does the same sum in Python.
+  it.each([[1, 1, 1, 0, 0, 2], [3, 4, 2, 0, 3, 10], [7, 10, 6, 1, 4, 11], [1, 10, 1, 2, 8, 26], [13, 12, 5, 8, 20, 49], [38, 37, 25, 8, 16, 29]])('agrees with the study for %i and %i found, %i shared', (mine, theirs, both, low, hidden, high) =>
+    expect(estimate(mine, theirs, both)).toEqual({ low, hidden, high }))
+  it('stays quick on a long page where almost nothing overlaps', () => {
+    const start = performance.now(); expect(estimate(100, 100, 2, 6000)!.high).toBeGreaterThan(5000)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 })
 

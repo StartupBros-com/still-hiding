@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import body from './sample-body.txt?raw'
+import { layout } from './text'
 import sample from './sample.json'
 import { ask, backend, draft, Failure, readerKey, keep, recall } from './api'
-import { estimate, rounded } from './estimate'
+import { estimate, vague } from './estimate'
 import { Sheet } from './Sheet'
 import { HandIn } from './HandIn'
 import { Verdict } from './Verdict'
@@ -10,6 +11,8 @@ import { Link } from './App'
 
 type Answer = { n: number; words: number[]; wrong: string; fix: string; why: string }
 type Partner = { label: string; words: number[] }
+const WORDS = layout(body).reduce((n, l) => n + l.words.length, 0)
+
 type Pair = { found: number; shared: number; hidden: number }
 type Outcome = { answers: Answer[]; partner: Partner; pairs: Pair[]; caught: Map<number, number>; recorded: boolean }
 type Peek = { status: 'asking' | 'refused' | 'asleep' }
@@ -146,14 +149,14 @@ export function Sample() {
       </> : <>
         <h2 tabIndex={-1}>You and the AI</h2>
         {outcome.recorded && <p className="reply">The database is not answering right now, so your marks were not saved. The AI’s marks are the same ones.</p>}
-        <Verdict me={score.mine.size} them={score.theirs.size} both={score.both} them_label="The AI">
+        <Verdict me={score.mine.size} them={score.theirs.size} both={score.both} words={WORDS} them_label="The AI">
           {!shown && <button type="button" className="button" onClick={reveal}>Show what you both missed</button>}
         </Verdict>
-        {shown && <Truth extra={[...score.mine].filter(n => !score.theirs.has(n)).length} missed={score.missed} found={score.mine.size + score.theirs.size - score.both} both={score.both} caught={outcome.caught} />}
+        {shown && <Truth extra={[...score.mine].filter(n => !score.theirs.has(n)).length} missed={score.missed} me={score.mine.size} them={score.theirs.size} both={score.both} caught={outcome.caught} />}
         {shown && <p className="aside">The AI is GLM-5. These are the marks it made on this flyer, unedited.</p>}
         {score.stray > 0 && <p className="aside">{score.stray === 1 ? 'One word you marked was fine. It has a dashed circle and does not count.' : `${score.stray} words you marked were fine. They have dashed circles and do not count.`}</p>}
         {shown && <>
-          <Record pairs={outcome.pairs} />
+          <Record pairs={outcome.pairs} ai={score.theirs.size} />
           <div className="next"><Link href="/new" className="button">Check your own page</Link>
             <button type="button" className="text-button" onClick={again}>Read the flyer again, just for practice</button></div>
         </>}
@@ -162,20 +165,29 @@ export function Sample() {
   </section>
 }
 
-function Truth({ extra, missed, found, both, caught }: { extra: number; missed: Answer[]; found: number; both: number; caught: Map<number, number> }) {
-  const e = estimate(found, both), guess = e ? rounded(e) : 0
+function Truth({ extra, missed, me, them, both, caught }: { extra: number; missed: Answer[]; me: number; them: number; both: number; caught: Map<number, number> }) {
+  const e = estimate(me, them, both, WORDS), loose = !!e && vague(e, me + them - both), guess = e && (loose ? `at least ${e.low}` : `about ${e.hidden}`)
   return <div className="truth">
     <h3>{missed.length ? `${missed.length} ${missed.length === 1 ? 'was' : 'were'} still hiding` : 'Nothing was hiding'}</h3>
-    <p>{!e ? '' : missed.length === guess ? 'The estimate was right.' : missed.length >= e.low && missed.length <= e.high
-      ? `The estimate was about ${guess}, with a range of ${e.low} to ${e.high}.` : `The estimate was about ${guess}, so this time it was wrong.`}
+    <p>{!e ? '' : !loose && missed.length === e.hidden ? 'The estimate was right.' : missed.length >= e.low && missed.length <= e.high
+      ? `The estimate was ${guess}${loose ? '' : `, with a range of ${e.low} to ${e.high}`}.` : `The estimate was ${guess}, so this time it was wrong.`}
       {extra > 0 && ` You caught ${extra} that the AI missed.`}</p>
     <ul>{missed.map(a => <li key={a.n}><mark>{a.wrong}</mark> <span>{a.why} It should be {a.fix}.{caught.has(a.n) && ` ${caught.get(a.n)}% of visitors caught it.`}</span></li>)}</ul>
   </div>
 }
 
 /** The estimate's running score on real visitors. Shown only once there are enough of them to mean something. */
-function Record({ pairs }: { pairs: Pair[] }) {
-  if (pairs.length < 10) return null
-  const mean = (f: (p: Pair) => number) => (pairs.reduce((s, p) => s + f(p), 0) / pairs.length).toFixed(1)
-  return <p className="aside">Over the last {pairs.length} visitors, this estimate was off by {mean(p => Math.abs(p.hidden - (estimate(p.found, p.shared)?.hidden ?? 0)))} mistakes on average. Assuming nothing was left would have been off by {mean(p => p.hidden)}.</p>
+function Record({ pairs, ai }: { pairs: Pair[]; ai: number }) {
+  const usable = useMemo(() => {
+    const known = new Map<string, number | undefined>()   // hundreds of visitors, but only a few different results
+    return pairs.flatMap(p => {
+      const key = `${p.found} ${p.shared}`
+      if (!known.has(key)) known.set(key, estimate(p.found + p.shared - ai, ai, p.shared, WORDS)?.hidden)
+      const guess = known.get(key)
+      return guess === undefined ? [] : [{ guess, really: p.hidden }]
+    })
+  }, [pairs, ai])
+  if (usable.length < 10) return null
+  const mean = (f: (p: { guess: number; really: number }) => number) => (usable.reduce((s, p) => s + f(p), 0) / usable.length).toFixed(1)
+  return <p className="aside">Over the last {usable.length} visitors who agreed with the AI on something, this estimate was off by {mean(p => Math.abs(p.really - p.guess))} mistakes on average. Assuming nothing was left would have been off by {mean(p => p.really)}.</p>
 }

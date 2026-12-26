@@ -6,7 +6,7 @@ It is for whoever signs off a flyer, menu, program or form before paying to prin
 
 ## Try it
 
-**[still-hiding.amplify.app](https://still-hiding.amplify.app)** · [demo video, 2 minutes](https://youtu.be/XVt5BC1hWVw)
+**[still-hiding.amplify.app](https://still-hiding.amplify.app)** · [demo video, 2 minutes](https://youtu.be/yQOj2Yf0xAs)
 
 Open the app and check the sample flyer. An AI has already proofread it. Tap every word that looks wrong, hand in your marks, and you see:
 
@@ -20,21 +20,31 @@ Then paste a page of your own and send the link to one other person. There are n
 
 If two people work separately and keep finding the same mistakes, there are probably not many others. If they keep finding different ones, there must be more. George Pólya worked out the sum for proofreaders in 1976 ("Probabilities in Proofreading", *American Mathematical Monthly* 83). Biologists use the same idea to count fish.
 
-The usual sum assumes every mistake is equally easy to see, and people do not work that way. We tested it on ten people who had each corrected the same 50 essays ([Bryant and Ng, 2015](https://aclanthology.org/P15-1068/)). It guesses too low, so this app uses a version fitted to what those people really missed.
+The usual sum assumes every mistake is equally easy to see, and people do not work that way. We tested it on material with a fixed list of known mistakes, where many people had each checked the same thing on their own. On average it guessed too low in every test. This app allows for some mistakes being harder to see than others, and for one reader being sharper than the other. It still guesses low, but it came closer in all five tests.
 
-| Average miss | Short pages, about 10 mistakes found | Whole essays, about 50 found |
-|---|---|---|
-| Assume nothing is left | 2.1 | 10.2 |
-| The usual sum | 1.8 | 6.9 |
-| This app | 1.5 | 4.5 |
+| An average pair of readers | Found | Really left | The usual sum (off by) | This app (off by) | Its range held |
+|---|---|---|---|---|---|
+| Technical paper, 22 people ([Wohlin and others, 1995](https://www.wohlin.eu/stvr95.pdf)) | 18 | 20 | 10 (14) | 15 (9) | 81% |
+| Parking garage plan, 15 people ([Regnell and others, 2000](https://lup.lub.lu.se/search/files/2596645/777880.pdf)) | 11 | 19 | 9 (12) | 10 (9) | 70% |
+| Cash machine plan, 15 people (same study) | 12 | 17 | 10 (11) | 12 (6) | 93% |
+| First bug hunt, 50 people ([Baum and others, 2019](https://doi.org/10.6084/m9.figshare.5808609)) | 13 | 9 | 4 (7) | 8 (5) | 82% |
+| Second bug hunt, 49 people ([Gonçalves and others, 2022](https://doi.org/10.5281/zenodo.5653341)) | 4 | 18 | 1 (17) | 3 (15) | 10% |
 
-Those are results on readers and essays the numbers were not fitted on. `python3 study/check.py <data folder>` reproduces them in under a minute; the script says where to get the data.
+"Off by" is the average miss of one guess, high or low. The range is meant to hold four times in five. One guess can be far off, so trust the range and not the middle.
+
+The app has three settings. They come from the first three rows and from [50 student essays that ten people each corrected](https://aclanthology.org/P15-1068/). Each of those three rows was scored with all three settings worked out without it. The bug hunts play no part in the settings, though we had seen their results before we let the two readers differ in how much they catch. In the second one, 19 of the 49 people found nothing at all.
+
+When two readers share no mistake there is nothing to count with, so neither the usual sum nor the app gives a number, and those pairs are left out of the table. That is few pairs in most rows, but three in four in the second bug hunt.
+
+`uv run --with numpy python3 study/check.py <data folder>` reproduces the table in a few seconds, along with what our first version said. That version was fitted only to the essays, where a mistake counted if half the other readers marked it. That quietly left out the hard ones. On the first three rows it guessed about a quarter to a third of what was really left, so we replaced it.
 
 **What it cannot do**
 
-- **It can be fooled by skimming.** Two people who only glance at a page agree on the easy mistakes, and that looks like proof. With both readers cut down to the obvious mistakes, the app guesses less than 1 on average when about 9 are left. So it times both readers and says so when somebody rushed.
-- The test data is grammar mistakes in essays by students learning English. Flyers may behave differently. The sample flyer keeps its own running score on real visitors, shown once there are ten.
-- On a short page the range is wide. "About 2" can mean 0 to 5.
+- **It can be fooled by skimming.** Two people who only glance at a page agree on the easy mistakes, and that looks like proof. With both readers in one test cut down to the obvious mistakes, the app guesses one or two on average when 9 are left. So it times both readers and says so when somebody rushed.
+- **It cannot help readers who barely look**, as the last row shows.
+- **It guesses high when careful readers have left little.** On short pages from the essays it says 4 when 2 are left, and the usual sum comes closer.
+- None of the tests was a flyer. The sample flyer keeps its own running score on real visitors, shown once there are ten.
+- On a short page the range is wide. "About 3" can mean 0 to 10.
 
 ## Why the marks stay sealed
 
