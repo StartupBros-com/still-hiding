@@ -178,7 +178,15 @@ function Truth({ extra, missed, me, them, both, caught }: { extra: number; misse
 
 /** The estimate's running score on real visitors. Shown only once there are enough of them to mean something. */
 function Record({ pairs, ai }: { pairs: Pair[]; ai: number }) {
-  const usable = pairs.flatMap(p => { const e = estimate(p.found + p.shared - ai, ai, p.shared, WORDS); return e ? [{ guess: e.hidden, really: p.hidden }] : [] })
+  const usable = useMemo(() => {
+    const known = new Map<string, number | undefined>()   // hundreds of visitors, but only a few different results
+    return pairs.flatMap(p => {
+      const key = `${p.found} ${p.shared}`
+      if (!known.has(key)) known.set(key, estimate(p.found + p.shared - ai, ai, p.shared, WORDS)?.hidden)
+      const guess = known.get(key)
+      return guess === undefined ? [] : [{ guess, really: p.hidden }]
+    })
+  }, [pairs, ai])
   if (usable.length < 10) return null
   const mean = (f: (p: { guess: number; really: number }) => number) => (usable.reduce((s, p) => s + f(p), 0) / usable.length).toFixed(1)
   return <p className="aside">Over the last {usable.length} visitors who agreed with the AI on something, this estimate was off by {mean(p => Math.abs(p.really - p.guess))} mistakes on average. Assuming nothing was left would have been off by {mean(p => p.really)}.</p>
