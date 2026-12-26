@@ -24,7 +24,7 @@ The usual sum assumes every mistake is equally easy to see, and people do not wo
 
 | An average pair of readers | Found | Really left | The usual sum | This app | Its range held |
 |---|---|---|---|---|---|
-| Technical paper, 22 people ([Wohlin and others, 1995](https://www.wohlin.eu/stvr95.pdf)) | 19 | 20 | 10 | 22 | 80% |
+| Technical paper, 22 people ([Wohlin and others, 1995](https://www.wohlin.eu/stvr95.pdf)) | 18 | 20 | 10 | 22 | 80% |
 | Parking garage plan, 15 people ([Regnell and others, 2000](https://lup.lub.lu.se/search/files/2596645/777880.pdf)) | 11 | 19 | 9 | 12 | 79% |
 | Cash machine plan, 15 people (same study) | 12 | 17 | 10 | 15 | 96% |
 | First bug hunt, 50 people ([Baum and others, 2019](https://doi.org/10.6084/m9.figshare.5808609)) | 13 | 9 | 4 | 13 | 77% |
