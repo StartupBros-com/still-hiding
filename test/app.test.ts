@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { estimate, rounded } from '../src/estimate'
+import { estimate } from '../src/estimate'
 import { layout, spots } from '../src/text'
 import recorded from '../src/recorded.json'
 import sample from '../src/sample.json'
@@ -16,8 +16,14 @@ describe('estimate', () => {
     for (let found = 1; found <= 60; found++) for (let shared = 0; shared <= found; shared++) {
       const e = estimate(found, shared)!
       expect(e.low).toBeLessThanOrEqual(e.hidden); expect(e.high).toBeGreaterThanOrEqual(e.hidden)
-      expect(rounded(e)).toBeGreaterThanOrEqual(e.low); expect(rounded(e)).toBeLessThanOrEqual(e.high)
     }
+  })
+  // From study/check.py, which does the same sum in Python.
+  it.each([[1, 0, 0, 1, 5], [1, 1, 0, 0, 3], [5, 2, 0, 4, 14], [11, 6, 1, 5, 14], [12, 9, 0, 2, 7], [20, 5, 9, 25, 72], [50, 25, 8, 18, 35]])('agrees with the study for %i found, %i shared', (found, shared, low, hidden, high) =>
+    expect(estimate(found, shared)).toEqual({ low, hidden, high }))
+  it('stays quick on a long page where nothing overlaps', () => {
+    const start = performance.now(); expect(estimate(1000, 0)!.high).toBeLessThanOrEqual(100_001)
+    expect(performance.now() - start).toBeLessThan(5000)
   })
 })
 

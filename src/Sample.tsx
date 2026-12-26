@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import body from './sample-body.txt?raw'
 import sample from './sample.json'
 import { ask, backend, draft, Failure, readerKey, keep, recall } from './api'
-import { estimate, rounded } from './estimate'
+import { estimate } from './estimate'
 import { Sheet } from './Sheet'
 import { HandIn } from './HandIn'
 import { Verdict } from './Verdict'
@@ -163,7 +163,7 @@ export function Sample() {
 }
 
 function Truth({ extra, missed, found, both, caught }: { extra: number; missed: Answer[]; found: number; both: number; caught: Map<number, number> }) {
-  const e = estimate(found, both), guess = e ? rounded(e) : 0
+  const e = estimate(found, both), guess = e?.hidden
   return <div className="truth">
     <h3>{missed.length ? `${missed.length} ${missed.length === 1 ? 'was' : 'were'} still hiding` : 'Nothing was hiding'}</h3>
     <p>{!e ? '' : missed.length === guess ? 'The estimate was right.' : missed.length >= e.low && missed.length <= e.high

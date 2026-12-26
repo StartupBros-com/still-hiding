@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { estimate, rounded } from './estimate'
+import { estimate } from './estimate'
 
 /** The three counts and the number this app exists for. */
 export function Verdict({ me, them, both, me_label = 'You', them_label, children }: { me: number; them: number; both: number; me_label?: string; them_label: string; children?: ReactNode }) {
-  const found = me + them - both, e = estimate(found, both), n = e ? rounded(e) : 0
+  const found = me + them - both, e = estimate(found, both), n = e?.hidden
   return <div className="verdict">
     <h3>Mistakes found</h3>
     <dl className="counts">

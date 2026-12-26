@@ -20,21 +20,28 @@ Then paste a page of your own and send the link to one other person. There are n
 
 If two people work separately and keep finding the same mistakes, there are probably not many others. If they keep finding different ones, there must be more. George Pólya worked out the sum for proofreaders in 1976 ("Probabilities in Proofreading", *American Mathematical Monthly* 83). Biologists use the same idea to count fish.
 
-The usual sum assumes every mistake is equally easy to see, and people do not work that way. We tested it on ten people who had each corrected the same 50 essays ([Bryant and Ng, 2015](https://aclanthology.org/P15-1068/)). It guesses too low, so this app uses a version fitted to what those people really missed.
+The usual sum assumes every mistake is equally easy to see, and people do not work that way. We tested it on three documents whose mistakes were all known in advance, each checked by 15 to 22 people who were not allowed to compare notes. The average pair missed more than half of the mistakes, and the usual sum saw less than half of what was left. This app allows for some mistakes being harder to see than others.
 
-| Average miss | Short pages, about 10 mistakes found | Whole essays, about 50 found |
-|---|---|---|
-| Assume nothing is left | 2.1 | 10.2 |
-| The usual sum | 1.8 | 6.9 |
-| This app | 1.5 | 4.5 |
+| An average pair of readers | Found | Really left | The usual sum | This app | Its range held |
+|---|---|---|---|---|---|
+| Technical paper, 22 people ([Wohlin and others, 1995](https://www.wohlin.eu/stvr95.pdf)) | 18 | 20 | 9 | 25 | 85% |
+| Parking garage plan, 15 people ([Regnell and others, 2000](https://lup.lub.lu.se/search/files/2596645/777880.pdf)) | 11 | 19 | 7 | 13 | 86% |
+| Cash machine plan, 15 people (same study) | 12 | 17 | 7 | 15 | 96% |
 
-Those are results on readers and essays the numbers were not fitted on. `python3 study/check.py <data folder>` reproduces them in under a minute; the script says where to get the data.
+The range is meant to hold four times in five. The settings come from these three and from [50 essays that ten people each corrected](https://aclanthology.org/P15-1068/), and each document here was scored with settings worked out without it. One guess can still be far off, so trust the range and not the middle.
+
+Then we fixed the settings and tried two bug hunts the app had never seen. With 50 programmers looking for 22 known bugs ([Baum and others, 2019](https://doi.org/10.6084/m9.figshare.5808609)) the range held 78% of the time. In a second hunt ([Gonçalves and others, 2022](https://doi.org/10.5281/zenodo.5653341)) 19 of the 49 found nothing at all, and it held only 26%.
+
+`python3 study/check.py <data folder>` reproduces every number here in a few seconds. The script says where to get the data.
+
+An earlier version was fitted only to student essays, where a mistake counted if half the other readers marked it. That quietly left out the hard ones. On the three documents above it guessed a quarter to a third of what was really left, so we replaced it.
 
 **What it cannot do**
 
-- **It can be fooled by skimming.** Two people who only glance at a page agree on the easy mistakes, and that looks like proof. With both readers cut down to the obvious mistakes, the app guesses less than 1 on average when about 9 are left. So it times both readers and says so when somebody rushed.
-- The test data is grammar mistakes in essays by students learning English. Flyers may behave differently. The sample flyer keeps its own running score on real visitors, shown once there are ten.
-- On a short page the range is wide. "About 2" can mean 0 to 5.
+- **It can be fooled by skimming.** Two people who only glance at a page agree on the easy mistakes, and that looks like proof. With both readers in one test cut down to the obvious mistakes, the app guesses one or two on average when about 9 are left. So it times both readers and says so when somebody rushed.
+- **It cannot help readers who barely look**, as the second bug hunt shows.
+- None of the test documents was a flyer. The sample flyer keeps its own running score on real visitors, shown once there are ten.
+- On a short page the range is wide. "About 4" can mean 0 to 14.
 
 ## Why the marks stay sealed
 
