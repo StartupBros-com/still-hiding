@@ -4,6 +4,7 @@ import { briskSeconds, layout, spots, type Spot } from './text'
 import { Sheet } from './Sheet'
 import { HandIn } from './HandIn'
 import { Verdict } from './Verdict'
+import { estimate } from './estimate'
 import { go, Link } from './App'
 
 type Page = { title: string; body: string; expires_at: string }
@@ -139,11 +140,12 @@ function Done({ state, isReader, owner, rule }: { state: Extract<State, { at: 'd
   const words = useMemo(() => layout(state.page.body).flatMap(l => l.words.map(w => w.text)), [state.page.body])
   const all = spots(a.words, b.words), kept = all.filter(s => state.ruled.get(s.words[0]!) !== false)
   const first = isReader ? 'You' : a.label
+  const numbered = estimate(kept.length, kept.filter(s => s.mine && s.theirs).length, words.length)
   const rushed = [a, b].filter(r => r.seconds !== null && r.seconds < briskSeconds(words.length))
   return <>
     <h2 tabIndex={-1}>{isReader ? `You and ${b.label}` : `${a.label} and ${b.label}`}</h2>
     <Verdict me={kept.filter(s => s.mine).length} them={kept.filter(s => s.theirs).length} both={kept.filter(s => s.mine && s.theirs).length} words={words.length} me_label={first} them_label={b.label}>
-      {rushed.map(r => <p key={r.id} className="reply">{r === a ? first : b.label} handed in after {r.seconds === 1 ? '1 second' : `${r.seconds} seconds`}. Reading this page once takes about {briskSeconds(words.length)}, so {kept.some(s => s.mine && s.theirs) ? 'the real number is probably higher' : 'a slower read would probably find more'}.</p>)}
+      {rushed.map(r => <p key={r.id} className="reply">{r === a ? first : b.label} handed in after {r.seconds === 1 ? '1 second' : `${r.seconds} seconds`}. Reading this page once takes about {briskSeconds(words.length)}, so {numbered ? 'the real number is probably higher' : 'a slower read would probably find more'}.</p>)}
     </Verdict>
     <p>Fix what you found, then have someone fresh read the corrected page.</p>
     {all.length > 0 && <div className="truth"><h3>What was marked</h3>
