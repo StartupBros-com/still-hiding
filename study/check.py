@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce every number the app shows about its estimate. Standard library only, under a minute.
+"""Reproduce every number the app shows about its estimate. Needs numpy. Takes a few seconds.
 
 Three documents with a fixed list of known mistakes, checked by many people who were told not to confer:
   paper   22 people, 38 mistakes (37 planted, one found later), an 18-page technical paper (Wohlin, Runeson and
@@ -9,14 +9,15 @@ Three documents with a fixed list of known mistakes, checked by many people who 
 and 50 student essays that ten people each corrected (Bryant and Ng, 2015), where nobody knows every mistake, so one
 counts as real when at least half of the other eight readers marked it.
 
-Then two studies that played no part in choosing the settings. They were scored once, after the settings were fixed:
+Then two studies that play no part in the settings. We had seen their results before we let the two readers differ in
+how much they catch, so they are a test of the settings and not of that choice:
   review1  programmers looking for 22 known bugs in three code changes (Baum, Schneider and Bacchelli, 2019)
   review2  the same bugs, other programmers, most of whom found very little (Goncalves et al., 2022)
 
 The app gives no number when two readers share no mistake, and neither does the textbook formula, so those pairs are
 counted but not scored.
 
-None of it is copied here. Put it in one folder, then run:  python3 study/check.py <folder>
+None of it is copied here. Put it in one folder, then run:  uv run --with numpy python3 study/check.py <folder>
   curl -L -o paper.pdf https://www.wohlin.eu/stvr95.pdf && pdftotext -layout paper.pdf
   curl -L -o specs.pdf https://lup.lub.lu.se/search/files/2596645/777880.pdf && pdftotext -layout specs.pdf
   curl -L -O https://www.comp.nus.edu.sg/~nlp/sw/10gec_annotations.zip && unzip 10gec_annotations.zip
@@ -26,27 +27,29 @@ None of it is copied here. Put it in one folder, then run:  python3 study/check.
 import csv, html, itertools, math, random, re, statistics as st, sys
 from functools import lru_cache
 from pathlib import Path
+import numpy as np
 
 root, app = Path(sys.argv[1]), (Path(__file__).parent.parent / "src/estimate.ts").read_text()
 CLUMPING = [float(x) for x in re.search(r"CLUMPING = \[(.*?)\]", app)[1].split(",")]
 SEEN, WEIGHT = (float(re.search(rf"\b{k} = ([\d.]+)", app)[1]) for k in ("SEEN", "WEIGHT"))
 
+RATES = (np.arange(25) + 0.5) / 25
+
 @lru_cache(None)
-def guess(found, shared, seen=SEEN, weight=WEIGHT, clumping=tuple(CLUMPING)):
+def guess(mine, theirs, both, seen=SEEN, weight=WEIGHT, clumping=tuple(CLUMPING)):
     """The same sum as src/estimate.ts: (low, middle, high)."""
-    tries = []
-    for c in clumping:
-        for i in range(50):
-            m = (i + 0.5) / 50; luck = m * (1 - m)
-            both, one = m * m + c * luck, 2 * luck * (1 - c)
-            tries.append(((seen * weight - 1) * math.log(m) + ((1 - seen) * weight - 1) * math.log(1 - m)
-                          + shared * math.log(both / (both + one)) + (found - shared) * math.log(one / (both + one)), 1 - both - one))
-    best = max(t[0] for t in tries); total = math.log(sum(math.exp(t[0] - best) for t in tries))
-    now = [math.exp(f - best - total + found * math.log(1 - n)) for f, n in tries]; at, run, hidden = [], 0.0, 0
+    p, q, c = (x.ravel() for x in np.meshgrid(RATES, RATES, clumping, indexing="ij"))
+    shared = p * q + c * np.sqrt(p * (1 - p) * q * (1 - q)); only_p, only_q = p - shared, q - shared; any_ = only_p + only_q + shared
+    ok = (only_p > 0) & (only_q > 0) & (any_ < 1); p, q, shared, only_p, only_q, any_ = (x[ok] for x in (p, q, shared, only_p, only_q, any_))
+    found = mine + theirs - both
+    fit = ((seen * weight - 1) * np.log(p * q) + ((1 - seen) * weight - 1) * np.log((1 - p) * (1 - q))
+           + both * np.log(shared) + (mine - both) * np.log(only_p) + (theirs - both) * np.log(only_q) - found * np.log(any_))
+    ok = fit > fit.max() - 20; fit, none = fit[ok] - fit.max(), 1 - any_[ok]
+    now, at, run, hidden = np.exp(fit) / np.exp(fit).sum() * (1 - none) ** found, [], 0.0, 0
     while len(at) < 3:
-        run += sum(now)
-        while len(at) < 3 and (run >= (0.1, 0.5, 0.9)[len(at)] or hidden > 100 * found): at.append(hidden)
-        now = [p * n * (found + hidden) / (hidden + 1) for p, (_, n) in zip(now, tries)]; hidden += 1
+        run += now.sum()
+        while len(at) < 3 and (run >= (0.1, 0.5, 0.9)[len(at)] or hidden >= 100 * found): at.append(hidden)
+        now = now * none * (found + hidden) / (hidden + 1); hidden += 1
     return tuple(at)
 
 def table(name, title, columns):
@@ -77,10 +80,10 @@ def pairs(marks, size=None, times=1):
             yield case({i for i in some if marks[i][x]}, {i for i in some if marks[i][y]}, len(some))
 
 def case(a, b, real):
-    """(found, shared, hidden, what the textbook formula says is hidden, what this app's first version said)"""
+    """(found, shared, hidden, what the textbook formula says is hidden, what this app's first version said, each reader's count)"""
     found, shared = len(a | b), len(a & b)
-    if not shared: return found, 0, real - found, None, None
-    return found, shared, real - found, len(a) * len(b) / shared - found, found * math.exp(-0.37 - 2.231 * shared / found)
+    if not shared: return found, 0, real - found, None, None, len(a), len(b)
+    return found, shared, real - found, len(a) * len(b) / shared - found, found * math.exp(-0.37 - 2.231 * shared / found), len(a), len(b)
 
 def load(n):
     out = []
@@ -113,24 +116,30 @@ def essay_pairs(size, skim=False):
                 real = {p for p, v in votes.items() if v >= 4}
                 yield case(*({p for p in real if p[1] in people[r][p[0]][1] and (not skim or votes[p] >= 7)} for r in (x, y)), len(real))
 
-def habits(rows):
-    """How much one reader catches, and how much of the luck belongs to the mistake."""
-    real = sum(r[0] + r[2] for r in rows); both = sum(r[1] for r in rows) / real; seen = both + sum(r[0] - r[1] for r in rows) / real / 2
-    return seen, (both - seen ** 2) / (seen * (1 - seen))
+def clump(rows):
+    """How much of the luck belongs to the mistake instead of the reader."""
+    real = sum(r[0] + r[2] for r in rows); both = sum(r[1] for r in rows) / real; seen = sum(r[5] + r[6] for r in rows) / real / 2
+    return (both - seen ** 2) / (seen * (1 - seen))
 
-def settings(kinds):
-    """SEEN, WEIGHT and five steps of CLUMPING across what these documents show."""
-    m, clump = st.mean(k[0] for k in kinds), [k[1] for k in kinds]
-    return m, m * (1 - m) / st.pvariance([k[0] for k in kinds]) - 1, tuple(min(clump) + i / 4 * (max(clump) - min(clump)) for i in range(5))
+def settings(names):
+    """SEEN, WEIGHT (from how much documents differ and how much their readers do) and five steps of CLUMPING."""
+    means = [st.mean(rates[k]) for k in names]; m = st.mean(means); clumps = [clump(whole[k]) for k in names]
+    spread = st.pvariance(means) + st.mean(st.pvariance(rates[k]) for k in names)
+    return m, m * (1 - m) / spread - 1, tuple(min(clumps) + i / 4 * (max(clumps) - min(clumps)) for i in range(5))
 
 whole = {k: list(pairs(m)) for k, m in known.items()} | {"essays": list(essay_pairs(10**6))}
-habit = {k: habits(rows) for k, rows in whole.items()}
-print("What one reader catches, and clumping: " + ", ".join(f"{k} {a:.2f} {b:.2f}" for k, (a, b) in habit.items()))
-print("Settings from all four: SEEN %.2f, WEIGHT %.0f" % settings(habit.values())[:2] + f". The app's CLUMPING runs a little wider than these, {CLUMPING[0]} to {CLUMPING[-1]}")
+rates = {k: [st.mean(reader) for reader in zip(*m)] for k, m in known.items()} | {"essays": []}  # what each reader caught
+each = {x: [0, 0] for x in range(10)}
+for (x, y, _), r in zip(((x, y, e) for x, y in itertools.combinations(range(10), 2) for e in essays), whole["essays"], strict=True):
+    for who, n in ((x, r[5]), (y, r[6])): each[who][0] += n; each[who][1] += r[0] + r[2]
+rates["essays"] = [n / real for n, real in each.values()]
+print("What one reader catches, and clumping: " + ", ".join(f"{k} {st.mean(v):.2f} (varies by {st.pstdev(v):.2f}) {clump(whole[k]):.2f}" for k, v in rates.items()))
+seen, weight, clumps = settings(rates)
+print(f"Settings from all four: SEEN {seen:.2f}, WEIGHT {weight:.1f}, CLUMPING {[round(c, 2) for c in clumps]}. In the app: {SEEN}, {WEIGHT}, {CLUMPING}")
 
 def score(name, rows, *own):
     """Average guess, how far off it was, and for this app how often its range held."""
-    rows = list(rows); usable = [r for r in rows if r[1]]; ours = [guess(r[0], r[1], *own) for r in usable]
+    rows = list(rows); usable = [r for r in rows if r[1]]; ours = [guess(r[5], r[6], r[1], *own) for r in usable]
     mean = lambda f: st.mean(f(r, g) for r, g in zip(usable, ours))
     off = lambda f: f"{mean(f):4.1f} (off by {mean(lambda r, g: abs(f(r, g) - r[2])):4.1f})"
     print(f"  {name:20} found {mean(lambda r, g: r[0]):4.1f}, still hiding {mean(lambda r, g: r[2]):4.1f} | textbook {off(lambda r, g: r[3])}"
@@ -139,14 +148,14 @@ def score(name, rows, *own):
 
 print("\nEvery mistake known. Every pair of readers, with all three settings worked out without the document being scored")
 for k, marks in known.items():
-    own = settings([v for j, v in habit.items() if j != k])
+    own = settings([j for j in rates if j != k])
     score(k, whole[k], *own); score(f"{k}, 10 mistakes", pairs(marks, 10, 40), *own)
 print("\nThe same, with the app's own settings")
 for k in known: score(k, whole[k])
-print("\nEssays, with the app's own settings. Not a separate test: the essays are why WEIGHT is low")
+print("\nEssays, with the app's own settings. Not a separate test: the essays helped to set them")
 score("essays", whole["essays"]); score("essays, short page", essay_pairs(6))
 
-print("\nNever seen while choosing the settings. Everyone who finished all three reviews")
+print("\nNo part in the settings. Everyone who finished all three reviews")
 for name, sep in (("review1", ";"), ("review2", ",")):
     with (root / f"{name}.csv").open(encoding="utf8", newline="") as f:
         reviews = [[r[c] for c in r if c.startswith("d_")] for r in csv.DictReader(f, delimiter=sep) if r["excludeAsDuplicate"] != "true"]
@@ -160,4 +169,4 @@ print("\nShare of the known mistakes a pair missed: " + ", ".join(f"{k} {100 * s
 print("\nSkimming (short essay pages): readers cut down to the mistakes at least seven of the other eight also marked")
 for name, skim in (("both careful", False), ("both skim", True)):
     rows = [r for r in essay_pairs(6, skim) if r[1]]
-    print(f"  {name}: the app says {st.mean(guess(r[0], r[1])[1] for r in rows):.1f}, truly left {st.mean(r[2] for r in rows):.1f}. They shared {100 * st.mean(r[1] / r[0] for r in rows):.0f}% of what they found")
+    print(f"  {name}: the app says {st.mean(guess(r[5], r[6], r[1])[1] for r in rows):.1f}, truly left {st.mean(r[2] for r in rows):.1f}. They shared {100 * st.mean(r[1] / r[0] for r in rows):.0f}% of what they found")

@@ -152,11 +152,11 @@ export function Sample() {
         <Verdict me={score.mine.size} them={score.theirs.size} both={score.both} words={WORDS} them_label="The AI">
           {!shown && <button type="button" className="button" onClick={reveal}>Show what you both missed</button>}
         </Verdict>
-        {shown && <Truth extra={[...score.mine].filter(n => !score.theirs.has(n)).length} missed={score.missed} found={score.mine.size + score.theirs.size - score.both} both={score.both} caught={outcome.caught} />}
+        {shown && <Truth extra={[...score.mine].filter(n => !score.theirs.has(n)).length} missed={score.missed} me={score.mine.size} them={score.theirs.size} both={score.both} caught={outcome.caught} />}
         {shown && <p className="aside">The AI is GLM-5. These are the marks it made on this flyer, unedited.</p>}
         {score.stray > 0 && <p className="aside">{score.stray === 1 ? 'One word you marked was fine. It has a dashed circle and does not count.' : `${score.stray} words you marked were fine. They have dashed circles and do not count.`}</p>}
         {shown && <>
-          <Record pairs={outcome.pairs} />
+          <Record pairs={outcome.pairs} ai={score.theirs.size} />
           <div className="next"><Link href="/new" className="button">Check your own page</Link>
             <button type="button" className="text-button" onClick={again}>Read the flyer again, just for practice</button></div>
         </>}
@@ -165,8 +165,8 @@ export function Sample() {
   </section>
 }
 
-function Truth({ extra, missed, found, both, caught }: { extra: number; missed: Answer[]; found: number; both: number; caught: Map<number, number> }) {
-  const e = estimate(found, both, WORDS), loose = !!e && vague(e, found), guess = e && (loose ? `at least ${e.low}` : `about ${e.hidden}`)
+function Truth({ extra, missed, me, them, both, caught }: { extra: number; missed: Answer[]; me: number; them: number; both: number; caught: Map<number, number> }) {
+  const e = estimate(me, them, both, WORDS), loose = !!e && vague(e, me + them - both), guess = e && (loose ? `at least ${e.low}` : `about ${e.hidden}`)
   return <div className="truth">
     <h3>{missed.length ? `${missed.length} ${missed.length === 1 ? 'was' : 'were'} still hiding` : 'Nothing was hiding'}</h3>
     <p>{!e ? '' : !loose && missed.length === e.hidden ? 'The estimate was right.' : missed.length >= e.low && missed.length <= e.high
@@ -177,8 +177,8 @@ function Truth({ extra, missed, found, both, caught }: { extra: number; missed: 
 }
 
 /** The estimate's running score on real visitors. Shown only once there are enough of them to mean something. */
-function Record({ pairs }: { pairs: Pair[] }) {
-  const usable = pairs.flatMap(p => { const e = estimate(p.found, p.shared, WORDS); return e ? [{ guess: e.hidden, really: p.hidden }] : [] })
+function Record({ pairs, ai }: { pairs: Pair[]; ai: number }) {
+  const usable = pairs.flatMap(p => { const e = estimate(p.found + p.shared - ai, ai, p.shared, WORDS); return e ? [{ guess: e.hidden, really: p.hidden }] : [] })
   if (usable.length < 10) return null
   const mean = (f: (p: { guess: number; really: number }) => number) => (usable.reduce((s, p) => s + f(p), 0) / usable.length).toFixed(1)
   return <p className="aside">Over the last {usable.length} visitors who agreed with the AI on something, this estimate was off by {mean(p => Math.abs(p.really - p.guess))} mistakes on average. Assuming nothing was left would have been off by {mean(p => p.really)}.</p>
