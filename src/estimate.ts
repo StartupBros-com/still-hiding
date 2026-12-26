@@ -15,8 +15,8 @@ const RATES = Array.from({ length: 25 }, (_, i) => (i + 0.5) / 25)
 
 export type Estimate = { hidden: number; low: number; high: number }
 
-/** When two readers barely agree, only the low end means anything, so the app says "at least". */
-export const vague = (e: Estimate, found: number) => e.hidden > 2 * found
+/** When two readers barely agree, or the middle runs into the end of the page, only the low end means anything, so the app says "at least". */
+export const vague = (e: Estimate, found: number) => e.hidden > 2 * found || (e.hidden > found && e.hidden === e.high)
 
 /** `words` is the length of the page, which cannot hide more mistakes than it has words left. */
 export function estimate(mine: number, theirs: number, both: number, words = Infinity): Estimate | null {

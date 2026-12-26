@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { estimate } from '../src/estimate'
+import { estimate, vague } from '../src/estimate'
 import { layout, spots } from '../src/text'
 import recorded from '../src/recorded.json'
 import sample from '../src/sample.json'
@@ -11,6 +11,10 @@ describe('estimate', () => {
   it('never hides more mistakes than the page has words left', () => {
     expect(estimate(7, 10, 6, 20)).toEqual({ low: 1, hidden: 4, high: 9 })
     expect(estimate(8, 8, 1, 20)).toBeNull() // even the low end does not fit on the page
+  })
+  it('only says "at least" when the middle number means nothing', () => {
+    expect(vague(estimate(13, 13, 1, 60)!, 25)).toBe(true); expect(vague(estimate(13, 13, 1)!, 25)).toBe(true)
+    for (let me = 1; me <= 13; me++) for (let both = 1; both <= Math.min(me, 10); both++) if (me - both <= 3) expect(vague(estimate(me, 10, both, 140)!, me + 10 - both)).toBe(false)
   })
   it('falls as the overlap grows', () => {
     const n = [1, 3, 6, 9].map(both => estimate(10, 10, both)!.hidden)
