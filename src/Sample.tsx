@@ -3,7 +3,7 @@ import body from './sample-body.txt?raw'
 import { layout } from './text'
 import sample from './sample.json'
 import { ask, backend, draft, Failure, readerKey, keep, recall } from './api'
-import { estimate } from './estimate'
+import { estimate, vague } from './estimate'
 import { Sheet } from './Sheet'
 import { HandIn } from './HandIn'
 import { Verdict } from './Verdict'
@@ -166,11 +166,11 @@ export function Sample() {
 }
 
 function Truth({ extra, missed, found, both, caught }: { extra: number; missed: Answer[]; found: number; both: number; caught: Map<number, number> }) {
-  const e = estimate(found, both, WORDS), guess = e?.hidden
+  const e = estimate(found, both, WORDS), loose = !!e && vague(e, found), guess = e && (loose ? `at least ${e.low}` : `about ${e.hidden}`)
   return <div className="truth">
     <h3>{missed.length ? `${missed.length} ${missed.length === 1 ? 'was' : 'were'} still hiding` : 'Nothing was hiding'}</h3>
-    <p>{!e ? '' : missed.length === guess ? 'The estimate was right.' : missed.length >= e.low && missed.length <= e.high
-      ? `The estimate was about ${guess}, with a range of ${e.low} to ${e.high}.` : `The estimate was about ${guess}, so this time it was wrong.`}
+    <p>{!e ? '' : !loose && missed.length === e.hidden ? 'The estimate was right.' : missed.length >= e.low && missed.length <= e.high
+      ? `The estimate was ${guess}${loose ? '' : `, with a range of ${e.low} to ${e.high}`}.` : `The estimate was ${guess}, so this time it was wrong.`}
       {extra > 0 && ` You caught ${extra} that the AI missed.`}</p>
     <ul>{missed.map(a => <li key={a.n}><mark>{a.wrong}</mark> <span>{a.why} It should be {a.fix}.{caught.has(a.n) && ` ${caught.get(a.n)}% of visitors caught it.`}</span></li>)}</ul>
   </div>

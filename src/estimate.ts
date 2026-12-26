@@ -13,6 +13,9 @@ const CLUMPING = [0.1, 0.15, 0.2, 0.25, 0.3], SEEN = 0.36, WEIGHT = 6, STEPS = 5
 
 export type Estimate = { hidden: number; low: number; high: number }
 
+/** When two readers barely agree, only the low end means anything, so the app says "at least". */
+export const vague = (e: Estimate, found: number) => e.hidden > 2 * found
+
 /** `words` is the length of the page, which cannot hide more mistakes than it has words left. */
 export function estimate(found: number, shared: number, words = Infinity): Estimate | null {
   if (shared <= 0) return null // no overlap, nothing to count with

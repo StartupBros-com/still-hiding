@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
-import { estimate } from './estimate'
+import { estimate, vague } from './estimate'
 
 /** The three counts and the number this app exists for. */
 export function Verdict({ me, them, both, words, me_label = 'You', them_label, children }: { me: number; them: number; both: number; words: number; me_label?: string; them_label: string; children?: ReactNode }) {
   const found = me + them - both, e = estimate(found, both, words), n = e?.hidden
-  const vague = !!e && e.hidden > 2 * found
+  const loose = !!e && vague(e, found)
   return <div className="verdict">
     <h3>Mistakes found</h3>
     <dl className="counts">
@@ -14,12 +14,12 @@ export function Verdict({ me, them, both, words, me_label = 'You', them_label, c
     </dl>
     {e ? <>
       <p className="big" role="status">
-        {vague ? <><strong>At least {e.low}</strong> still hiding</> : n ? <><strong>About {n}</strong> still hiding</> : <><strong>Maybe none</strong> still hiding</>}
+        {loose ? <><strong>At least {e.low}</strong> still hiding</> : n ? <><strong>About {n}</strong> still hiding</> : <><strong>Maybe none</strong> still hiding</>}
       </p>
-      <p>{vague ? 'You agreed on so little that it is hard to say more than that. ' : e.low === e.high ? `Most likely ${e.low}. ` : `Most likely somewhere from ${e.low} to ${e.high}. `}
+      <p>{loose ? 'You agreed on so little that it is hard to say more than that. ' : e.low === e.high ? `Most likely ${e.low}. ` : `Most likely somewhere from ${e.low} to ${e.high}. `}
         {overlapReason(both / found)}
         {found < 5 && ' With so few mistakes to compare, treat this as a rough guess.'}</p>
-    </> : <p role="status">{noNumber(me, them)}</p>}
+    </> : <p role="status">{noNumber(me, them, both / found)}</p>}
     {children}
   </div>
 }
@@ -33,9 +33,10 @@ function Key({ loop, line, children }: { loop?: boolean; line?: boolean; childre
 }
 
 /** With next to no overlap there is nothing to count with, so say why and give no number. */
-function noNumber(me: number, them: number) {
+function noNumber(me: number, them: number, overlap: number) {
   if (!me && !them) return 'Nobody marked a mistake, so there is no overlap to learn from. The page may be clean, or the mistakes may be well hidden.'
   if (!me || !them) return 'Only one reader marked any mistakes, so there is no overlap to learn from. It takes two readers who each find something.'
+  if (overlap >= 0.4) return 'Nearly every word is marked, so there is no room left on the page to estimate more.'
   return 'The two readers hardly agreed on anything, so there is too little overlap to put a number on what is left. There may be many more hiding. Fix these, then have it read again.'
 }
 

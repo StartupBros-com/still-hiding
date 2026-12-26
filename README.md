@@ -6,7 +6,7 @@ It is for whoever signs off a flyer, menu, program or form before paying to prin
 
 ## Try it
 
-**[still-hiding.amplify.app](https://still-hiding.amplify.app)** · [demo video, 2 minutes](https://youtu.be/XVt5BC1hWVw)
+**[still-hiding.amplify.app](https://still-hiding.amplify.app)** · [demo video, 2 minutes](https://youtu.be/Dv4CNk14sts)
 
 Open the app and check the sample flyer. An AI has already proofread it. Tap every word that looks wrong, hand in your marks, and you see:
 
