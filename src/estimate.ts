@@ -13,8 +13,9 @@ const CLUMPING = [0.1, 0.15, 0.2, 0.25, 0.3], SEEN = 0.36, WEIGHT = 6, STEPS = 5
 
 export type Estimate = { hidden: number; low: number; high: number }
 
-export function estimate(found: number, shared: number): Estimate | null {
-  if (found <= 0) return null
+/** `words` is the length of the page, which cannot hide more mistakes than it has words left. */
+export function estimate(found: number, shared: number, words = Infinity): Estimate | null {
+  if (shared <= 0) return null // no overlap, nothing to count with
   // Try every catch rate and clumping, and weigh each pair by how well it explains this overlap.
   const tries = CLUMPING.flatMap(clump => Array.from({ length: STEPS }, (_, i) => {
     const seen = (i + 0.5) / STEPS, luck = seen * (1 - seen)
@@ -33,5 +34,6 @@ export function estimate(found: number, shared: number): Estimate | null {
     while (at.length < 3 && (sum >= [0.1, 0.5, 0.9][at.length]! || hidden > 100 * found)) at.push(hidden)
     likely.forEach((t, i) => { log[i]! += Math.log(t.none * (found + hidden) / (hidden + 1)) })
   }
-  return { low: at[0]!, hidden: at[1]!, high: at[2]! } // meant to hold four times in five
+  const [low, hidden, high] = at.map(n => Math.min(n, Math.max(0, words - found))) as [number, number, number]
+  return { low, hidden, high } // the range is meant to hold four times in five
 }

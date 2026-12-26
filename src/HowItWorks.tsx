@@ -19,23 +19,26 @@ export function HowItWorks() {
     <div className="evidence">
       <div>
         <h3>How good is the count?</h3>
-        <p>We tried it on three documents whose mistakes were all known in advance. Each was checked by 15 to 22 people who were not allowed to compare notes. The average pair missed more than half.</p>
+        <p>We tried it on tests with a fixed list of known mistakes, where 15 to 50 people each checked the same thing on their own. An average pair missed at least two mistakes in every five.</p>
         <table>
           <caption>Mistakes still hiding after an average pair had read</caption>
-          <thead><tr><th scope="col">Document</th><th scope="col">Really left</th><th scope="col">Textbook formula</th><th scope="col">This app</th></tr></thead>
+          <thead><tr><th scope="col">Test</th><th scope="col">Really left</th><th scope="col">Textbook formula</th><th scope="col">This app</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Technical paper</th><td>20</td><td>9</td><td className="ours">25</td></tr>
-            <tr><th scope="row">Parking garage plan</th><td>19</td><td>7</td><td className="ours">13</td></tr>
-            <tr><th scope="row">Cash machine plan</th><td>17</td><td>7</td><td className="ours">15</td></tr>
+            <tr><th scope="row">Technical paper</th><td>20</td><td>10</td><td className="ours">22</td></tr>
+            <tr><th scope="row">Parking garage plan</th><td>19</td><td>9</td><td className="ours">12</td></tr>
+            <tr><th scope="row">Cash machine plan</th><td>17</td><td>10</td><td className="ours">15</td></tr>
+            <tr><th scope="row">First bug hunt</th><td>9</td><td>4</td><td className="ours">13</td></tr>
+            <tr><th scope="row">Second bug hunt</th><td>18</td><td>1</td><td className="ours">4</td></tr>
           </tbody>
         </table>
-        <p>The textbook formula treats every mistake as equally easy to see, but a missing word hides from almost everyone. This app allows for that. One guess can still be far off, so trust the range. It is meant to hold four times in five. On these documents it held at least 82% of the time, and it held 78% of the time in a test it had never seen, 50 programmers hunting for known bugs.</p>
+        <p>The textbook formula treats every mistake as equally easy to see, but a missing word hides from almost everyone. So it guessed too low every time. This app allows for the difference. One guess can still be far off, so trust the range. It is meant to hold four times in five. In the first four tests it held 77% to 96% of the time.</p>
       </div>
       <div>
         <h3>When is it wrong?</h3>
-        <p>When people skim. Two people who only glance at a page find the same easy mistakes, and that looks like proof that it is clean. When we cut both readers in one test down to the obvious mistakes, the app guessed one or two were left, on average. The truth was about nine. So the app times both readers, and warns you if either one rushed.</p>
-        <p>When people barely look. In a second bug hunt, 19 of the 49 programmers found nothing at all, and the range held only 26% of the time.</p>
-        <p>None of these documents was a flyer. Once ten visitors have tried the sample flyer, their result shows how the count has done on it. Data: <a href="https://www.wohlin.eu/stvr95.pdf">paper</a>, <a href="https://lup.lub.lu.se/search/files/2596645/777880.pdf">both plans</a>, <a href="https://doi.org/10.6084/m9.figshare.5808609">first bug hunt</a>, <a href="https://doi.org/10.5281/zenodo.5653341">second</a>. <a href="https://github.com/StartupBros-com/still-hiding/blob/main/study/check.py">Check our sums</a>.</p>
+        <p>When people barely look. In the second bug hunt, 19 of the 49 people found nothing at all. Even for the pairs who agreed on something, the range held only 34% of the time.</p>
+        <p>When people skim. Two people who only glance at a page find the same easy mistakes, and that looks like proof that it is clean. When we cut both readers in one test down to the obvious mistakes, the app guessed one or two were left, on average. The truth was nine. So the app times both readers, and warns you if either one rushed.</p>
+        <p>When people are very careful, it can guess too high. On short pages from student essays it said five were left when it was two.</p>
+        <p>None of these was a flyer. Once ten visitors have tried the sample flyer, their result shows how the count has done on it. Data: <a href="https://www.wohlin.eu/stvr95.pdf">paper</a>, <a href="https://lup.lub.lu.se/search/files/2596645/777880.pdf">both plans</a>, <a href="https://doi.org/10.6084/m9.figshare.5808609">first bug hunt</a>, <a href="https://doi.org/10.5281/zenodo.5653341">second</a>, <a href="https://aclanthology.org/P15-1068/">essays</a>. <a href="https://github.com/StartupBros-com/still-hiding/blob/main/study/check.py">Check our sums</a>.</p>
       </div>
     </div>
   </section>

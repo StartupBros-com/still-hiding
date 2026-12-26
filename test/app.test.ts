@@ -7,23 +7,24 @@ import recorded from '../src/recorded.json'
 import sample from '../src/sample.json'
 
 describe('estimate', () => {
-  it('has nothing to say when nobody found anything', () => expect(estimate(0, 0)).toBeNull())
+  it('has nothing to say when the readers share nothing', () => { expect(estimate(0, 0)).toBeNull(); expect(estimate(10, 0)).toBeNull() })
+  it('never hides more mistakes than the page has words left', () => expect(estimate(30, 1, 40)).toEqual({ low: 10, hidden: 10, high: 10 }))
   it('falls as the overlap grows', () => {
-    const n = [0, 2, 5, 8].map(shared => estimate(10, shared)!.hidden)
+    const n = [1, 2, 5, 8].map(shared => estimate(10, shared)!.hidden)
     expect(n).toEqual([...n].sort((a, b) => b - a)); expect(n[0]).toBeGreaterThan(n[3]! * 3)
   })
   it('keeps the number inside its own range', () => {
-    for (let found = 1; found <= 60; found++) for (let shared = 0; shared <= found; shared++) {
+    for (let found = 1; found <= 60; found++) for (let shared = 1; shared <= found; shared++) {
       const e = estimate(found, shared)!
       expect(e.low).toBeLessThanOrEqual(e.hidden); expect(e.high).toBeGreaterThanOrEqual(e.hidden)
     }
   })
   // From study/check.py, which does the same sum in Python.
-  it.each([[1, 0, 0, 1, 5], [1, 1, 0, 0, 3], [5, 2, 0, 4, 14], [11, 6, 1, 5, 14], [12, 9, 0, 2, 7], [20, 5, 9, 25, 72], [50, 25, 8, 18, 35]])('agrees with the study for %i found, %i shared', (found, shared, low, hidden, high) =>
+  it.each([[1, 1, 0, 0, 3], [5, 2, 0, 4, 14], [11, 6, 1, 5, 14], [12, 9, 0, 2, 7], [20, 5, 9, 25, 72], [50, 25, 8, 18, 35]])('agrees with the study for %i found, %i shared', (found, shared, low, hidden, high) =>
     expect(estimate(found, shared)).toEqual({ low, hidden, high }))
-  it('stays quick on a long page where nothing overlaps', () => {
-    const start = performance.now(); expect(estimate(1000, 0)!.high).toBeLessThanOrEqual(100_001)
-    expect(performance.now() - start).toBeLessThan(5000)
+  it('stays quick on a long page where almost nothing overlaps', () => {
+    const start = performance.now(); expect(estimate(1000, 1)!.high).toBeLessThanOrEqual(100_001)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 })
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Reproduce every number the app shows about its estimate. Standard library only, under a minute.
 
-Three documents where every mistake was known in advance, checked by many people who were not allowed to confer:
-  paper   22 people, 38 mistakes, an 18-page technical paper (Wohlin, Runeson and Brantestam, 1995)
+Three documents with a fixed list of known mistakes, checked by many people who were told not to confer:
+  paper   22 people, 38 mistakes (37 planted, one found later), an 18-page technical paper (Wohlin, Runeson and
+          Brantestam, 1995)
   garage  15 people, 30 defects, a parking garage specification (Regnell, Runeson and Thelin, 2000)
   bank    15 people, 29 defects, a cash machine specification (same study)
 and 50 student essays that ten people each corrected (Bryant and Ng, 2015), where nobody knows every mistake, so one
@@ -11,6 +12,9 @@ counts as real when at least half of the other eight readers marked it.
 Then two studies that played no part in choosing the settings. They were scored once, after the settings were fixed:
   review1  programmers looking for 22 known bugs in three code changes (Baum, Schneider and Bacchelli, 2019)
   review2  the same bugs, other programmers, most of whom found very little (Goncalves et al., 2022)
+
+The app gives no number when two readers share no mistake, and neither does the textbook formula, so those pairs are
+counted but not scored.
 
 None of it is copied here. Put it in one folder, then run:  python3 study/check.py <folder>
   curl -L -o paper.pdf https://www.wohlin.eu/stvr95.pdf && pdftotext -layout paper.pdf
@@ -73,11 +77,10 @@ def pairs(marks, size=None, times=1):
             yield case({i for i in some if marks[i][x]}, {i for i in some if marks[i][y]}, len(some))
 
 def case(a, b, real):
-    """(found, shared, hidden, what the textbook formula says is hidden, whether its own 80% range held)"""
-    found, shared, a, b = len(a | b), len(a & b), len(a), len(b)
-    says = (a + 1) * (b + 1) / (shared + 1) - 1 - found
-    give = 1.28 * math.sqrt((a + 1) * (b + 1) * (a - shared) * (b - shared) / ((shared + 1) ** 2 * (shared + 2)))
-    return found, shared, real - found, says, math.floor(says - give) <= real - found <= math.ceil(says + give)
+    """(found, shared, hidden, what the textbook formula says is hidden, what this app's first version said)"""
+    found, shared = len(a | b), len(a & b)
+    if not shared: return found, 0, real - found, None, None
+    return found, shared, real - found, len(a) * len(b) / shared - found, found * math.exp(-0.37 - 2.231 * shared / found)
 
 def load(n):
     out = []
@@ -116,25 +119,30 @@ def habits(rows):
     return seen, (both - seen ** 2) / (seen * (1 - seen))
 
 def settings(kinds):
-    m = st.mean(k[0] for k in kinds)
-    return m, m * (1 - m) / st.pvariance([k[0] for k in kinds]) - 1
+    """SEEN, WEIGHT and five steps of CLUMPING across what these documents show."""
+    m, clump = st.mean(k[0] for k in kinds), [k[1] for k in kinds]
+    return m, m * (1 - m) / st.pvariance([k[0] for k in kinds]) - 1, tuple(min(clump) + i / 4 * (max(clump) - min(clump)) for i in range(5))
 
 whole = {k: list(pairs(m)) for k, m in known.items()} | {"essays": list(essay_pairs(10**6))}
 habit = {k: habits(rows) for k, rows in whole.items()}
 print("What one reader catches, and clumping: " + ", ".join(f"{k} {a:.2f} {b:.2f}" for k, (a, b) in habit.items()))
-print("Settings from all four: SEEN %.2f, WEIGHT %.0f" % settings(habit.values()))
+print("Settings from all four: SEEN %.2f, WEIGHT %.0f" % settings(habit.values())[:2] + f". The app's CLUMPING runs a little wider than these, {CLUMPING[0]} to {CLUMPING[-1]}")
 
-def score(name, rows, seen=SEEN, weight=WEIGHT):
-    rows = [r for r in rows if r[0]]; ours = [guess(r[0], r[1], seen, weight) for r in rows]
-    mean = lambda f: st.mean(f(r, g) for r, g in zip(rows, ours))
-    print(f"  {name:20} found {mean(lambda r, g: r[0]):4.1f}, still hiding {mean(lambda r, g: r[2]):4.1f}"
-          f" | textbook says {mean(lambda r, g: r[3]):3.1f}, off by {mean(lambda r, g: abs(r[3] - r[2])):4.1f}, range held {100 * mean(lambda r, g: r[4]):.0f}%"
-          f" | app says {mean(lambda r, g: g[1]):4.1f}, off by {mean(lambda r, g: abs(g[1] - r[2])):4.1f}, range held {100 * mean(lambda r, g: g[0] <= r[2] <= g[2]):.0f}%")
+def score(name, rows, *own):
+    """Average guess, how far off it was, and for this app how often its range held."""
+    rows = list(rows); usable = [r for r in rows if r[1]]; ours = [guess(r[0], r[1], *own) for r in usable]
+    mean = lambda f: st.mean(f(r, g) for r, g in zip(usable, ours))
+    off = lambda f: f"{mean(f):4.1f} (off by {mean(lambda r, g: abs(f(r, g) - r[2])):4.1f})"
+    print(f"  {name:20} found {mean(lambda r, g: r[0]):4.1f}, still hiding {mean(lambda r, g: r[2]):4.1f} | textbook {off(lambda r, g: r[3])}"
+          f" | first version {off(lambda r, g: r[4])} | app {off(lambda r, g: g[1])}, range held {100 * mean(lambda r, g: g[0] <= r[2] <= g[2]):.0f}%"
+          f" | shared nothing: {len(rows) - len(usable)} of {len(rows)} pairs")
 
-print("\nEvery mistake known. Every pair of readers, with SEEN and WEIGHT worked out without the document being scored")
+print("\nEvery mistake known. Every pair of readers, with all three settings worked out without the document being scored")
 for k, marks in known.items():
     own = settings([v for j, v in habit.items() if j != k])
     score(k, whole[k], *own); score(f"{k}, 10 mistakes", pairs(marks, 10, 40), *own)
+print("\nThe same, with the app's own settings")
+for k in known: score(k, whole[k])
 print("\nEssays, with the app's own settings. Not a separate test: the essays are why WEIGHT is low")
 score("essays", whole["essays"]); score("essays, short page", essay_pairs(6))
 
@@ -151,5 +159,5 @@ print("\nShare of the known mistakes a pair missed: " + ", ".join(f"{k} {100 * s
 
 print("\nSkimming (short essay pages): readers cut down to the mistakes at least seven of the other eight also marked")
 for name, skim in (("both careful", False), ("both skim", True)):
-    rows = [r for r in essay_pairs(6, skim) if r[0]]
+    rows = [r for r in essay_pairs(6, skim) if r[1]]
     print(f"  {name}: the app says {st.mean(guess(r[0], r[1])[1] for r in rows):.1f}, truly left {st.mean(r[2] for r in rows):.1f}")
