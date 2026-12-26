@@ -4,6 +4,7 @@ import { estimate } from './estimate'
 /** The three counts and the number this app exists for. */
 export function Verdict({ me, them, both, words, me_label = 'You', them_label, children }: { me: number; them: number; both: number; words: number; me_label?: string; them_label: string; children?: ReactNode }) {
   const found = me + them - both, e = estimate(found, both, words), n = e?.hidden
+  const vague = !!e && e.hidden > 2 * found
   return <div className="verdict">
     <h3>Mistakes found</h3>
     <dl className="counts">
@@ -13,12 +14,12 @@ export function Verdict({ me, them, both, words, me_label = 'You', them_label, c
     </dl>
     {e ? <>
       <p className="big" role="status">
-        {n ? <><strong>About {n}</strong> still hiding</> : <><strong>Maybe none</strong> still hiding</>}
+        {vague ? <><strong>At least {e.low}</strong> still hiding</> : n ? <><strong>About {n}</strong> still hiding</> : <><strong>Maybe none</strong> still hiding</>}
       </p>
-      <p>{e.low === e.high ? `Most likely ${e.low}.` : `Most likely somewhere from ${e.low} to ${e.high}.`}{' '}
+      <p>{vague ? 'You agreed on so little that it is hard to say more than that. ' : e.low === e.high ? `Most likely ${e.low}. ` : `Most likely somewhere from ${e.low} to ${e.high}. `}
         {overlapReason(both / found)}
         {found < 5 && ' With so few mistakes to compare, treat this as a rough guess.'}</p>
-    </> : <p role="status">{noOverlap(me, them)}</p>}
+    </> : <p role="status">{noNumber(me, them)}</p>}
     {children}
   </div>
 }
@@ -31,11 +32,11 @@ function Key({ loop, line, children }: { loop?: boolean; line?: boolean; childre
   </span>
 }
 
-/** Without one shared mistake there is nothing to count with, so say why and give no number. */
-function noOverlap(me: number, them: number) {
-  if (!me && !them) return 'Neither of you marked a mistake, so there is no overlap to learn from. The page may be clean, or the mistakes may be well hidden.'
-  if (!me || !them) return 'Only one of you marked any mistakes, so there is no overlap to learn from. Ask someone else to read it too.'
-  return 'You did not find a single mistake in common. That usually means many more are hiding, too many to put a number on. Fix these, then have it read again.'
+/** With next to no overlap there is nothing to count with, so say why and give no number. */
+function noNumber(me: number, them: number) {
+  if (!me && !them) return 'Nobody marked a mistake, so there is no overlap to learn from. The page may be clean, or the mistakes may be well hidden.'
+  if (!me || !them) return 'Only one reader marked any mistakes, so there is no overlap to learn from. It takes two readers who each find something.'
+  return 'The two readers hardly agreed on anything, so there is too little overlap to put a number on what is left. There may be many more hiding. Fix these, then have it read again.'
 }
 
 function overlapReason(overlap: number) {

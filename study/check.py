@@ -160,4 +160,4 @@ print("\nShare of the known mistakes a pair missed: " + ", ".join(f"{k} {100 * s
 print("\nSkimming (short essay pages): readers cut down to the mistakes at least seven of the other eight also marked")
 for name, skim in (("both careful", False), ("both skim", True)):
     rows = [r for r in essay_pairs(6, skim) if r[1]]
-    print(f"  {name}: the app says {st.mean(guess(r[0], r[1])[1] for r in rows):.1f}, truly left {st.mean(r[2] for r in rows):.1f}")
+    print(f"  {name}: the app says {st.mean(guess(r[0], r[1])[1] for r in rows):.1f}, truly left {st.mean(r[2] for r in rows):.1f}. They shared {100 * st.mean(r[1] / r[0] for r in rows):.0f}% of what they found")

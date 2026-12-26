@@ -31,11 +31,11 @@ export function HowItWorks() {
             <tr><th scope="row">Second bug hunt</th><td>18</td><td>1</td><td className="ours">4</td></tr>
           </tbody>
         </table>
-        <p>The textbook formula treats every mistake as equally easy to see, but a missing word hides from almost everyone. So it guessed too low every time. This app allows for the difference. One guess can still be far off, so trust the range. It is meant to hold four times in five. In the first four tests it held 77% to 96% of the time.</p>
+        <p>The textbook formula treats every mistake as equally easy to see, but a missing word hides from almost everyone. So on average it guessed too low in every test. This app allows for the difference. One guess can still be far off, so trust the range. It is meant to hold four times in five. In the first four tests it held 77% to 96% of the time. Two readers with no mistake in common get no number, so those pairs are not counted here.</p>
       </div>
       <div>
         <h3>When is it wrong?</h3>
-        <p>When people barely look. In the second bug hunt, 19 of the 49 people found nothing at all. Even for the pairs who agreed on something, the range held only 34% of the time.</p>
+        <p>When people barely look. In the second bug hunt, 19 of the 49 people found nothing at all, and only one pair in four agreed on anything. For those pairs the range held just 34% of the time.</p>
         <p>When people skim. Two people who only glance at a page find the same easy mistakes, and that looks like proof that it is clean. When we cut both readers in one test down to the obvious mistakes, the app guessed one or two were left, on average. The truth was nine. So the app times both readers, and warns you if either one rushed.</p>
         <p>When people are very careful, it can guess too high. On short pages from student essays it said five were left when it was two.</p>
         <p>None of these was a flyer. Once ten visitors have tried the sample flyer, their result shows how the count has done on it. Data: <a href="https://www.wohlin.eu/stvr95.pdf">paper</a>, <a href="https://lup.lub.lu.se/search/files/2596645/777880.pdf">both plans</a>, <a href="https://doi.org/10.6084/m9.figshare.5808609">first bug hunt</a>, <a href="https://doi.org/10.5281/zenodo.5653341">second</a>, <a href="https://aclanthology.org/P15-1068/">essays</a>. <a href="https://github.com/StartupBros-com/still-hiding/blob/main/study/check.py">Check our sums</a>.</p>

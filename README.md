@@ -20,7 +20,7 @@ Then paste a page of your own and send the link to one other person. There are n
 
 If two people work separately and keep finding the same mistakes, there are probably not many others. If they keep finding different ones, there must be more. George Pólya worked out the sum for proofreaders in 1976 ("Probabilities in Proofreading", *American Mathematical Monthly* 83). Biologists use the same idea to count fish.
 
-The usual sum assumes every mistake is equally easy to see, and people do not work that way. We tested it on material with a fixed list of known mistakes, where many people had each checked the same thing on their own. It guessed too low every time. This app allows for some mistakes being harder to see than others.
+The usual sum assumes every mistake is equally easy to see, and people do not work that way. We tested it on material with a fixed list of known mistakes, where many people had each checked the same thing on their own. On average it guessed too low in every test. This app allows for some mistakes being harder to see than others.
 
 | An average pair of readers | Found | Really left | The usual sum | This app | Its range held |
 |---|---|---|---|---|---|
@@ -34,7 +34,7 @@ The range is meant to hold four times in five. One guess can still be far off, s
 
 The app has three settings. They come from the first three rows and from [50 student essays that ten people each corrected](https://aclanthology.org/P15-1068/). Each of those three rows was scored with all three settings worked out without it. The bug hunts played no part in the settings. In the second one, 19 of the 49 people found nothing at all.
 
-When two readers share no mistake there is nothing to count with, so neither the usual sum nor the app gives a number, and those pairs are left out of the table. The script says how many there were.
+When two readers share no mistake there is nothing to count with, so neither the usual sum nor the app gives a number, and those pairs are left out of the table. That is few pairs in most rows, but three in four in the second bug hunt.
 
 `python3 study/check.py <data folder>` reproduces the table in a few seconds, along with what our first version said. That version was fitted only to the essays, where a mistake counted if half the other readers marked it. That quietly left out the hard ones. On the first three rows it guessed about a quarter to a third of what was really left, so we replaced it.
 

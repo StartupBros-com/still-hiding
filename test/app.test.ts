@@ -8,7 +8,10 @@ import sample from '../src/sample.json'
 
 describe('estimate', () => {
   it('has nothing to say when the readers share nothing', () => { expect(estimate(0, 0)).toBeNull(); expect(estimate(10, 0)).toBeNull() })
-  it('never hides more mistakes than the page has words left', () => expect(estimate(30, 1, 40)).toEqual({ low: 10, hidden: 10, high: 10 }))
+  it('never hides more mistakes than the page has words left', () => {
+    expect(estimate(11, 6, 20)).toEqual({ low: 1, hidden: 5, high: 9 })
+    expect(estimate(15, 1, 20)).toBeNull() // even the low end does not fit on the page
+  })
   it('falls as the overlap grows', () => {
     const n = [1, 2, 5, 8].map(shared => estimate(10, shared)!.hidden)
     expect(n).toEqual([...n].sort((a, b) => b - a)); expect(n[0]).toBeGreaterThan(n[3]! * 3)

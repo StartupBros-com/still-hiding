@@ -34,6 +34,6 @@ export function estimate(found: number, shared: number, words = Infinity): Estim
     while (at.length < 3 && (sum >= [0.1, 0.5, 0.9][at.length]! || hidden > 100 * found)) at.push(hidden)
     likely.forEach((t, i) => { log[i]! += Math.log(t.none * (found + hidden) / (hidden + 1)) })
   }
-  const [low, hidden, high] = at.map(n => Math.min(n, Math.max(0, words - found))) as [number, number, number]
-  return { low, hidden, high } // the range is meant to hold four times in five
+  const [low, hidden, high] = at.map(n => Math.min(n, words - found)) as [number, number, number]
+  return low < at[0]! ? null : { low, hidden, high } // the range is meant to hold four times in five
 }
