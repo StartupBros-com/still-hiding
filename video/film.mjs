@@ -192,8 +192,10 @@ if (['flyer', 'mark', 'sealed', 'overlap', 'count', 'truth', 'tested'].some(want
   } else if (wants('tested')) await reveal()
   if (wants('tested')) {
     const range = await where(sample, sample.locator('.verdict .big + p')); cut('sample', { cx: range.x, cy: range.y - 40, w: 520 })
-    await until(spoken('tested', 'we') - 0.25)
-    const table = await where(sample, sample.locator('table')); cut('sample', { cx: table.x + 60, cy: table.y - 30, w: 900 }); camera({ cx: table.x + 10, cy: table.y, w: 700 }, 6)
+    await until(spoken('tested', 'how') - 0.25)
+    const table = await where(sample, sample.locator('table')), paper = await where(sample, sample.locator('tbody tr').first())
+    cut('sample', { cx: table.x + 60, cy: table.y - 30, w: 900 }); camera({ cx: table.x + 10, cy: table.y - 20, w: 700 }, 5)
+    await until(spoken('tested', 'missed') - 0.8); camera({ cx: paper.x, cy: paper.y, w: 600 }, 1.2)
     await until(end('tested'))
   }
 }
